@@ -129,12 +129,11 @@ class class_fma_permissions {
 	}
 
 	/**
-	 * Root directory used to sandbox non-administrator users (uploads).
-	 * Keeps granted roles out of ABSPATH / wp-admin / wp-includes / plugins.
+	 * Base WordPress uploads directory (full sandbox ceiling for non-admins).
 	 *
 	 * @return string
 	 */
-	public static function get_restricted_root_path() {
+	public static function get_uploads_base_path() {
 		$upload_dir = wp_upload_dir();
 
 		if ( ! empty( $upload_dir['basedir'] ) ) {
@@ -151,12 +150,68 @@ class class_fma_permissions {
 	}
 
 	/**
-	 * Public URL for the uploads-based restricted root directory.
+	 * Whether a filesystem path is the same as or inside a base directory.
 	 *
+	 * @param string $path Candidate path.
+	 * @param string $base Base directory.
+	 * @return bool
+	 */
+	public static function is_path_within( $path, $base ) {
+		$path = wp_normalize_path( untrailingslashit( (string) $path ) );
+		$base = wp_normalize_path( untrailingslashit( (string) $base ) );
+
+		if ( '' === $path || '' === $base ) {
+			return false;
+		}
+
+		return ( $path === $base || 0 === strpos( $path, $base . '/' ) );
+	}
+
+	/**
+	 * Root directory used to sandbox non-administrator users.
+	 * Uses Web Root Path when it is inside uploads; otherwise falls back to uploads.
+	 *
+	 * @param array|null $settings Optional fmaoptions override.
 	 * @return string
 	 */
-	public static function get_restricted_root_url() {
+	public static function get_restricted_root_path( $settings = null ) {
+		$uploads  = self::get_uploads_base_path();
+		$settings = is_array( $settings ) ? $settings : get_option( 'fmaoptions', array() );
+
+		if ( ! empty( $settings['public_path'] ) ) {
+			$public_path = wp_normalize_path( $settings['public_path'] );
+			if ( self::is_path_within( $public_path, $uploads ) && is_dir( $public_path ) ) {
+				return $public_path;
+			}
+		}
+
+		return $uploads;
+	}
+
+	/**
+	 * Public URL for the restricted root directory.
+	 *
+	 * @param array|null $settings Optional fmaoptions override.
+	 * @return string
+	 */
+	public static function get_restricted_root_url( $settings = null ) {
+		$settings = is_array( $settings ) ? $settings : get_option( 'fmaoptions', array() );
+		$path     = self::get_restricted_root_path( $settings );
+		$uploads  = self::get_uploads_base_path();
+
+		if ( function_exists( 'fma_resolve_local_volume_url' ) ) {
+			$url = fma_resolve_local_volume_url( $settings, $path );
+			if ( '' !== $url ) {
+				return untrailingslashit( $url );
+			}
+		}
+
 		$upload_dir = wp_upload_dir();
+		if ( self::is_path_within( $path, $uploads ) && $path !== $uploads ) {
+			$relative = ltrim( substr( $path, strlen( $uploads ) ), '/' );
+			$baseurl  = ! empty( $upload_dir['baseurl'] ) ? $upload_dir['baseurl'] : content_url( 'uploads' );
+			return trailingslashit( untrailingslashit( $baseurl ) . ( $relative ? '/' . $relative : '' ) );
+		}
 
 		if ( ! empty( $upload_dir['baseurl'] ) ) {
 			return $upload_dir['baseurl'];
@@ -173,8 +228,8 @@ class class_fma_permissions {
 	 * @return array{path:string,url:string}
 	 */
 	public static function resolve_restricted_root( $configured_path = '', $configured_url = '' ) {
-		$uploads_path = self::get_restricted_root_path();
-		$uploads_url  = self::get_restricted_root_url();
+		$uploads_path    = self::get_restricted_root_path();
+		$uploads_url     = self::get_restricted_root_url();
 		$configured_path = is_string( $configured_path ) ? trim( $configured_path ) : '';
 		$configured_url  = is_string( $configured_url ) ? trim( $configured_url ) : '';
 
@@ -218,62 +273,72 @@ class class_fma_permissions {
 	}
 
 	/**
+	 * PHP/phtml: visible + downloadable, not editable (AFM-989 / AFM-982).
+	 * - write:false → Code Editor / put blocked
+	 * - locked:true → padlock; rename/cut/delete stay disabled
+	 * - Duplicate / Copy / Archive still work (elFinder does not require unlock)
+	 * Pattern is end-anchored so archive names like test.php.zip are not treated as PHP.
+	 * Register before catch-all attribute patterns — elFinder uses first match.
+	 *
+	 * @return array
+	 */
+	public static function get_php_readonly_attributes() {
+		return array(
+			array(
+				'pattern' => '/\.(php\d?|phtml)$/i',
+				'read'    => true,
+				'write'   => false,
+				'hidden'  => false,
+				'locked'  => true,
+			),
+		);
+	}
+
+	/**
 	 * Volume attribute rules blocking sensitive files for non-administrators.
 	 *
 	 * @return array
 	 */
 	public static function get_restricted_file_attributes() {
-		return array(
+		return array_merge(
+			self::get_php_readonly_attributes(),
 			array(
-				// Covers .php, .php.bak, .php~, etc. Visible and downloadable, but locked/read-only for non-admins (AFM-989)
-				'pattern' => '/\.php(\.|$)/i',
-				'read'    => true,
-				'write'   => false,
-				'hidden'  => false,
-				'locked'  => true,
-			),
-			array(
-				'pattern' => '/\.phtml(\.|$)/i',
-				'read'    => true,
-				'write'   => false,
-				'hidden'  => false,
-				'locked'  => true,
-			),
-			array(
-				'pattern' => '/\.js(\.|$)/i',
-				'read'    => false,
-				'write'   => false,
-				'hidden'  => true,
-				'locked'  => true,
-			),
-			array(
-				'pattern' => '/\.css(\.|$)/i',
-				'read'    => false,
-				'write'   => false,
-				'hidden'  => true,
-				'locked'  => true,
-			),
-			array(
-				'pattern' => '/\.htaccess$/i',
-				'read'    => false,
-				'write'   => false,
-				'hidden'  => true,
-				'locked'  => true,
-			),
-			array(
-				'pattern' => '/wp-config(\.|$)/i',
-				'read'    => false,
-				'write'   => false,
-				'hidden'  => true,
-				'locked'  => true,
-			),
-			array(
-				'pattern' => '/\.(html?|xhtml|shtml)$/i',
-				'read'    => false,
-				'write'   => false,
-				'hidden'  => true,
-				'locked'  => true,
-			),
+				array(
+					'pattern' => '/\.js(\.|$)/i',
+					'read'    => false,
+					'write'   => false,
+					'hidden'  => true,
+					'locked'  => true,
+				),
+				array(
+					'pattern' => '/\.css(\.|$)/i',
+					'read'    => false,
+					'write'   => false,
+					'hidden'  => true,
+					'locked'  => true,
+				),
+				array(
+					'pattern' => '/\.htaccess$/i',
+					'read'    => false,
+					'write'   => false,
+					'hidden'  => true,
+					'locked'  => true,
+				),
+				array(
+					'pattern' => '/wp-config(\.|$)/i',
+					'read'    => false,
+					'write'   => false,
+					'hidden'  => true,
+					'locked'  => true,
+				),
+				array(
+					'pattern' => '/\.(html?|xhtml|shtml)$/i',
+					'read'    => false,
+					'write'   => false,
+					'hidden'  => true,
+					'locked'  => true,
+				),
+			)
 		);
 	}
 
