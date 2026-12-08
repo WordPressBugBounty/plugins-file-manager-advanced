@@ -5,6 +5,8 @@
  * Custom LocalFileSystem driver with content search support
  * This extends elFinderVolumeLocalFileSystem without modifying library files
  */
+defined( 'ABSPATH' ) || exit;
+
 if ( class_exists( 'elFinderVolumefma_local_filesystem' ) ) {
 	return;
 }
@@ -12,7 +14,7 @@ if ( class_exists( 'elFinderVolumefma_local_filesystem' ) ) {
 if ( defined( 'FMAFILEPATH' ) ) {
 	require_once FMAFILEPATH . 'application/library/php/elFinderVolumeLocalFileSystem.class.php';
 } else {
-	require_once dirname( __FILE__ ) . '/library/php/elFinderVolumeLocalFileSystem.class.php';
+	require_once __DIR__ . '/library/php/elFinderVolumeLocalFileSystem.class.php';
 }
 
 class elFinderVolumefma_local_filesystem extends elFinderVolumeLocalFileSystem {
@@ -67,8 +69,8 @@ class elFinderVolumefma_local_filesystem extends elFinderVolumeLocalFileSystem {
 
 		$dir = null;
 		if ( $hash ) {
-			$dir  = $this->decode( $hash );
-			$stat = $this->stat( $dir );
+			$dir         = $this->decode( $hash );
+			$stat        = $this->stat( $dir );
 			$is_dir_mime = $stat && isset( $stat['mime'] ) && in_array( $stat['mime'], array( 'directory', 'inode/directory' ), true );
 			if ( ! $stat || ! $is_dir_mime || ! $stat['read'] ) {
 				$q = '';
@@ -82,8 +84,8 @@ class elFinderVolumefma_local_filesystem extends elFinderVolumeLocalFileSystem {
 		}
 		$this->searchStart = time();
 
-		$qs      = preg_split( '/\"([^\"]+)\"| +/', $q, -1, PREG_SPLIT_NO_EMPTY | PREG_SPLIT_DELIM_CAPTURE );
-		$query   = array();
+		$qs       = preg_split( '/\"([^\"]+)\"| +/', $q, -1, PREG_SPLIT_NO_EMPTY | PREG_SPLIT_DELIM_CAPTURE );
+		$query    = array();
 		$excludes = array();
 		foreach ( $qs as $_q ) {
 			$_q = trim( $_q );
@@ -122,7 +124,6 @@ class elFinderVolumefma_local_filesystem extends elFinderVolumeLocalFileSystem {
 			return $res;
 		}
 
-		// validated regex $this->options['searchExDirReg'].
 		if ( $this->options['searchExDirReg'] ) {
 			if ( false === preg_match( $this->options['searchExDirReg'], '' ) ) {
 				$this->options['searchExDirReg'] = '';
@@ -130,7 +131,7 @@ class elFinderVolumefma_local_filesystem extends elFinderVolumeLocalFileSystem {
 		}
 
 		// check the leaf root too.
-		if ( ! $mimes && ( is_null( $dir ) || $dir == $this->root ) ) {
+		if ( ! $mimes && ( is_null( $dir ) || $dir === $this->root ) ) {
 			$rootStat = $this->stat( $this->root );
 			if ( ! empty( $rootStat['phash'] ) ) {
 				if ( $isContentSearch || $this->stripos( $rootStat['name'], $q ) !== false ) {
@@ -269,14 +270,69 @@ class elFinderVolumefma_local_filesystem extends elFinderVolumeLocalFileSystem {
 		$ext = strtolower( pathinfo( (string) $path, PATHINFO_EXTENSION ) );
 		// Common source / config extensions when finfo returns generic or wrong types.
 		$text_exts = array(
-			'php', 'phtml', 'php3', 'php4', 'php5', 'phps', 'inc',
-			'js', 'mjs', 'cjs', 'ts', 'jsx', 'tsx', 'vue', 'svelte',
-			'css', 'scss', 'sass', 'less',
-			'html', 'htm', 'xhtml', 'xml', 'svg', 'txt', 'text', 'md', 'markdown', 'rst',
-			'json', 'yml', 'yaml', 'toml', 'ini', 'cfg', 'conf', 'env', 'dist', 'properties',
-			'sql', 'sh', 'bash', 'zsh', 'ps1', 'bat', 'cmd',
-			'java', 'c', 'h', 'cc', 'cpp', 'hpp', 'cs', 'go', 'rs', 'rb', 'pl', 'py', 'lua',
-			'htaccess', 'gitignore', 'editorconfig', 'log',
+			'php',
+			'phtml',
+			'php3',
+			'php4',
+			'php5',
+			'phps',
+			'inc',
+			'js',
+			'mjs',
+			'cjs',
+			'ts',
+			'jsx',
+			'tsx',
+			'vue',
+			'svelte',
+			'css',
+			'scss',
+			'sass',
+			'less',
+			'html',
+			'htm',
+			'xhtml',
+			'xml',
+			'svg',
+			'txt',
+			'text',
+			'md',
+			'markdown',
+			'rst',
+			'json',
+			'yml',
+			'yaml',
+			'toml',
+			'ini',
+			'cfg',
+			'conf',
+			'env',
+			'dist',
+			'properties',
+			'sql',
+			'sh',
+			'bash',
+			'zsh',
+			'ps1',
+			'bat',
+			'cmd',
+			'java',
+			'c',
+			'h',
+			'cc',
+			'cpp',
+			'hpp',
+			'cs',
+			'go',
+			'rs',
+			'rb',
+			'pl',
+			'py',
+			'lua',
+			'htaccess',
+			'gitignore',
+			'editorconfig',
+			'log',
 		);
 		if ( $ext !== '' && in_array( $ext, $text_exts, true ) ) {
 			return true;
@@ -337,7 +393,7 @@ class elFinderVolumefma_local_filesystem extends elFinderVolumeLocalFileSystem {
 			return false;
 		}
 
-		$mime = isset( $stat['mime'] ) ? $stat['mime'] : '';
+		$mime  = isset( $stat['mime'] ) ? $stat['mime'] : '';
 		$fsize = isset( $stat['size'] ) ? (int) $stat['size'] : null;
 		if ( ! $this->isContentSearchableFile( $mime, $path, $fsize ) ) {
 			return false;
@@ -350,7 +406,7 @@ class elFinderVolumefma_local_filesystem extends elFinderVolumeLocalFileSystem {
 			return false;
 		}
 
-		$content = @file_get_contents( $realPath );
+		$content = @file_get_contents( $realPath ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Non-fatal failure is intentionally ignored.
 		if ( false === $content ) {
 			return false;
 		}
@@ -381,7 +437,8 @@ class elFinderVolumefma_local_filesystem extends elFinderVolumeLocalFileSystem {
 			if ( 'locked' !== $attr && ! empty( $stat['hidden'] ) ) {
 				continue;
 			}
-			if ( ( $_p = $this->closestByAttr( $p, $attr, $val ) ) != false ) {
+			$_p = $this->closestByAttr( $p, $attr, $val );
+			if ( false !== $_p ) {
 				return $_p;
 			}
 		}
@@ -420,10 +477,10 @@ class elFinderVolumefma_local_filesystem extends elFinderVolumeLocalFileSystem {
 	 */
 	protected function allowPutMime( $mime ) {
 		$cmd = '';
-		if ( isset( $_REQUEST['cmd'] ) ) {
-			$cmd = sanitize_text_field( wp_unslash( $_REQUEST['cmd'] ) );
-		} elseif ( isset( $_POST['cmd'] ) ) {
-			$cmd = sanitize_text_field( wp_unslash( $_POST['cmd'] ) );
+		if ( isset( $_REQUEST['cmd'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- elFinder connector validates _fmakey.
+			$cmd = sanitize_text_field( wp_unslash( $_REQUEST['cmd'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only request data; capability or connector auth applies.
+		} elseif ( isset( $_POST['cmd'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- elFinder connector or settings flow validates separately.
+			$cmd = sanitize_text_field( wp_unslash( $_POST['cmd'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- elFinder connector validates _fmakey.
 		}
 
 		if ( in_array( $cmd, array( 'paste', 'duplicate' ), true ) && is_string( $mime ) && stripos( $mime, 'php' ) !== false ) {
@@ -439,7 +496,7 @@ class elFinderVolumefma_local_filesystem extends elFinderVolumeLocalFileSystem {
 	 *
 	 * @return void
 	 */
-	protected function _checkArchivers() {
+	protected function _checkArchivers() { // phpcs:ignore PSR2.Methods.MethodDeclaration.Underscore -- WordPress hook callback or elFinder API method.
 		parent::_checkArchivers();
 		$this->afm_normalize_phpfunction_archivers();
 	}
@@ -449,6 +506,44 @@ class elFinderVolumefma_local_filesystem extends elFinderVolumeLocalFileSystem {
 	 *
 	 * @return void
 	 */
+	/**
+	 * Ensure file.url includes the full path under the volume (not basename-only).
+	 *
+	 * @param string $path Absolute file path.
+	 * @param array  $stat File stat from parent.
+	 * @return array
+	 */
+	public function stat( $path ) {
+		$stat = parent::stat( $path );
+		if ( ! is_array( $stat ) || empty( $stat['mime'] ) || 'directory' === $stat['mime'] ) {
+			return $stat;
+		}
+		if ( class_exists( 'class_fma_permissions' ) ) {
+			if ( class_fma_permissions::path_requires_authenticated_public_url( $path ) ) {
+				$url = class_fma_permissions::get_authenticated_public_file_url( $path, $this->root, (string) $this->URL );
+				if ( '' !== $url ) {
+					$stat['url'] = $url;
+				} else {
+					unset( $stat['url'] );
+				}
+				return $stat;
+			}
+			$url = class_fma_permissions::get_authenticated_public_file_url( $path, $this->root, (string) $this->URL );
+			if ( '' !== $url ) {
+				$stat['url'] = $url;
+				return $stat;
+			}
+		}
+		if ( empty( $this->URL ) || ! function_exists( 'fma_elfinder_volume_file_public_url' ) ) {
+			return $stat;
+		}
+		$url = fma_elfinder_volume_file_public_url( $this->root, $this->URL, $path );
+		if ( '' !== $url ) {
+			$stat['url'] = $url;
+		}
+		return $stat;
+	}
+
 	protected function afm_normalize_phpfunction_archivers() {
 		foreach ( array( 'create', 'extract' ) as $type ) {
 			if ( empty( $this->archivers[ $type ] ) || ! is_array( $this->archivers[ $type ] ) ) {
@@ -467,5 +562,21 @@ class elFinderVolumefma_local_filesystem extends elFinderVolumeLocalFileSystem {
 			}
 		}
 	}
-}
 
+	/**
+	 * Resolve an absolute filesystem path for an elFinder hash (archive guards).
+	 *
+	 * @param string $hash elFinder hash.
+	 * @return string Empty string when unavailable.
+	 */
+	public function fma_absolute_path_from_hash( $hash ) {
+		if ( ! is_string( $hash ) || '' === $hash ) {
+			return '';
+		}
+		$path = $this->decode( $hash );
+		if ( ! is_string( $path ) || '' === $path ) {
+			return '';
+		}
+		return wp_normalize_path( $this->_abspath( $path ) );
+	}
+}

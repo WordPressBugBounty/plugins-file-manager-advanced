@@ -43,7 +43,13 @@ elFinder.prototype.commands.opennew = function() {
 					url += '&' + loc.search.substr(1);
 				}
 			}
-			url += '#elf_' + file.hash;
+			// AFM-1088: React admin rewrites #elf_<hash> to #/filemanager before elFinder
+			// reads it. Pass the target via query + go straight to the filemanager hash.
+			url += (url.indexOf('?') >= 0 ? '&' : '?') + 'afm_start=' + encodeURIComponent(file.hash);
+			try {
+				sessionStorage.setItem('afm-pending-elf-hash', file.hash);
+			} catch (e) { /* ignore */ }
+			url = url.replace(/#.*$/, '') + '#/filemanager';
 			win = window.open(url, '_blank');
 			setTimeout(function() {
 				win.focus();

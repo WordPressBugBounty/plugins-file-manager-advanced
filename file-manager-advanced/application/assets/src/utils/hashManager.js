@@ -4,7 +4,7 @@
  * Handles all hash navigation with a single source of truth
  */
 
-const VALID_TABS = ['dashboard', 'filemanager', 'settings', 'logs', 'notifications', 'extension', 'docs', 'pro', 'planaccess'];
+const VALID_TABS = ['dashboard', 'filemanager', 'settings', 'logs', 'notifications', 'extension', 'docs', 'pro'];
 
 // Default sub-tabs for tabs that support them
 const DEFAULT_SUB_TABS = {
@@ -18,8 +18,17 @@ const DEFAULT_SUB_TABS = {
  */
 export function isElFinderHash(hash) {
   if (!hash) return false;
-  const isValidTab = VALID_TABS.includes(hash.toLowerCase());
-  return hash.startsWith('elf_') || (!isValidTab && /^[a-zA-Z0-9_./=+-]+$/.test(hash) && hash.length > 20);
+
+  // App routes with sub-tabs must never match the elFinder length heuristic
+  // (e.g. settings/general-settings) — that caused replaceState recursion.
+  const normalized = String(hash).replace(/^#\/?/, '');
+  const mainTab = normalized.split('/')[0].toLowerCase();
+  if (VALID_TABS.includes(mainTab)) {
+    return false;
+  }
+
+  const isValidTab = VALID_TABS.includes(normalized.toLowerCase());
+  return normalized.startsWith('elf_') || (!isValidTab && /^[a-zA-Z0-9_./=+-]+$/.test(normalized) && normalized.length > 20);
 }
 
 /**

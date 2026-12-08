@@ -1,50 +1,71 @@
-<?php if ( ! defined( 'ABSPATH' ) ) exit; ?>
+<?php
+defined( 'ABSPATH' ) || exit;
+
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals -- Mixed PHP/JS blocks admin template.
+?>
 <div class="wrap fma" style="background:#fff; padding: 20px; border:1px solid #ccc;">
-<h3><?php _e('Blocks','file-manager-advanced')?> <a href="https://advancedfilemanager.com/documentation/" class="button" target="_blank">
-    
-<?php _e('Documentation','file-manager-advanced')?></a>
+<h3><?php esc_html_e( 'Blocks', 'file-manager-advanced' ); ?> <a href="<?php echo esc_url( 'https://advancedfilemanager.com/documentation/' ); ?>" class="button" target="_blank" rel="noopener noreferrer">
+	
+<?php esc_html_e( 'Documentation', 'file-manager-advanced' ); ?></a>
 
 </h3> 
-<?php echo class_fma_admin_menus::shortcodeUpdateNotice();?>
-<?php if(class_exists('file_manager_advanced_shortcode')) { ?>
-    <div id="setting-error-settings_updated" class="updated settings-error notice">
-    <p><strong><?php _e('Congratulations,','file-manager-advanced')?> </strong><?php _e('You have Installed Advanced File Manager Shortcode Successfully. Start working with shortcode.','file-manager-advanced')?></p>
-    </div>
+<?php
+// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- shortcodeUpdateNotice returns escaped markup.
+echo class_fma_admin_menus::shortcodeUpdateNotice();
+?>
+<?php if ( ! class_exists( 'file_manager_advanced_shortcode' ) ) { ?>
+	<?php
+	require_once FMAFILEPATH . 'application/pro-tab-upsell.php';
+	fma_render_pro_tab_upsell( 'blocks' );
+	?>
+<?php } ?>
+<?php if ( class_exists( 'file_manager_advanced_shortcode' ) ) { ?>
+	<div id="setting-error-settings_updated" class="updated settings-error notice">
+	<p><strong><?php esc_html_e( 'Congratulations,', 'file-manager-advanced' ); ?> </strong><?php esc_html_e( 'You have Installed Advanced File Manager Shortcode Successfully. Start working with shortcode.', 'file-manager-advanced' ); ?></p>
+	</div>
 <?php } else { ?>
-    <div id="setting-error-settings_updated" class="error settings-error notice">
-    <p style="color:red">
-        <strong>
-            <?php
-            _e( 'This is Pro Feature of Advanced File Manager, Please Buy <a href="https://advancedfilemanager.com/pricing/?utm_source=plugin&utm_medium=shortcodes_screen_top_button&utm_campaign=plugin" target="_blank">Advanced File Manager Pro</a> Addon to make shortcode work for frontend. <a href="https://advancedfilemanager.com/pricing/?utm_source=plugin&utm_medium=shortcodes_screen_top_button&utm_campaign=plugin" target="_blank" class="button button-primary">Get AFM Pro</a>', 'file-manager-advanced' );
-            ?>
-        </strong>
-    </p>
-    </div>
-<h3><?php _e('Block Generator Demo:', 'file-manager-advanced'); ?></h3>
-<p><?php _e('If you want to check the demo of shortcode addon then click on link given below.', 'file-manager-advanced');?></p>
+	<div id="setting-error-settings_updated" class="error settings-error notice">
+	<p style="color:red">
+		<strong>
+			<?php
+			$pricing_url = 'https://advancedfilemanager.com/pricing/?utm_source=plugin&utm_medium=shortcodes_screen_top_button&utm_campaign=plugin';
+			echo wp_kses_post(
+				sprintf(
+					/* translators: 1: Pro product link, 2: Get Pro button link (same URL) */
+					__( 'This is Pro Feature of Advanced File Manager, Please Buy <a href="%1$s" target="_blank" rel="noopener noreferrer">Advanced File Manager Pro</a> Addon to make shortcode work for frontend. <a href="%2$s" target="_blank" rel="noopener noreferrer" class="button button-primary">Get AFM Pro</a>', 'file-manager-advanced' ),
+					esc_url( $pricing_url ),
+					esc_url( $pricing_url )
+				)
+			);
+			?>
+		</strong>
+	</p>
+	</div>
+<h3><?php esc_html_e( 'Block Generator Demo:', 'file-manager-advanced' ); ?></h3>
+<p><?php esc_html_e( 'If you want to check the demo of shortcode addon then click on link given below.', 'file-manager-advanced' ); ?></p>
 <a href="https://advancedfilemanager.com/shortcode-demo/" target="_blank" class="">Click here for demo</a>
 
-<h3><?php _e('Block for Logged In Users:', 'file-manager-advanced'); ?></h3>
+<h3><?php esc_html_e( 'Block for Logged In Users:', 'file-manager-advanced' ); ?></h3>
 <p><code>[file_manager_advanced login="yes" roles="author,editor,administrator" path="wp-content" hide="plugins" operations="upload,download" block_users="5" view="grid" theme="light" lang ="en" upload_allow="all" upload_max_size="2G"]</code></p>
 
-<h3><?php _e('Block for Non Logged In Users (visitors):', 'file-manager-advanced'); ?></h3>
+<h3><?php esc_html_e( 'Block for Non Logged In Users (visitors):', 'file-manager-advanced' ); ?></h3>
 <p><code>[file_manager_advanced login="no" path="wp-content" hide="plugins" operations="upload,download" view="grid" theme="light" lang ="en" upload_allow="all" upload_max_size="2G"]</code></p>
 
-<h3><?php _e('Conditions for User Roles:', 'file-manager-advanced'); ?></h3>
+<h3><?php esc_html_e( 'Conditions for User Roles:', 'file-manager-advanced' ); ?></h3>
 <p><code>[fma_user_role role="subscriber,editor"]<br/>
 [file_manager_advanced login="yes" roles="subscriber,editor" path="wp-content" hide="plugins" operations="upload"  view="list" theme="light" lang ="en"]<br/>
 [/fma_user_role]<br/>
 [fma_user_role role="administrator"]<br/>
 [file_manager_advanced login="yes" roles="administrator" path="wp-content/plugins" operations="upload" view="list" theme="light" lang ="en"]<br/>[/fma_user_role]</code><br/> <strong>and many more conditions.</strong></p>
 
-<h3><?php _e('Conditions for Users:', 'file-manager-advanced'); ?></h3>
+<h3><?php esc_html_e( 'Conditions for Users:', 'file-manager-advanced' ); ?></h3>
 <p><code>[fma_user user="1,2"]<br/>
 [file_manager_advanced login="yes" roles="subscriber,editor" path="wp-content" hide="plugins" operations="upload"  view="list" theme="light" lang ="en"]<br/>
 [/fma_user]<br/>
 [fma_user user="3"]<br/>
 [file_manager_advanced login="yes" roles="administrator" path="wp-content/plugins" operations="upload" view="list" theme="light" lang ="en"]<br/>[/fma_user]</code><br/> <strong>and many more conditions.</strong> <p style="color:red">Note: user="1,2" here 1,2 are user ids.</p></p>
 
-<h3><?php _e('Parameters:', 'file-manager-advanced'); ?> </h3>
+<h3><?php esc_html_e( 'Parameters:', 'file-manager-advanced' ); ?> </h3>
 <table class="form-table" border="1" style="text-align:center">
 <tr>
 <td><strong>Parameter</strong></td>
@@ -80,7 +101,7 @@
 <tr>
 <td>path_type</td>
 <td>inside/outside</td>
-<td>use "outside", if you want to use any directory (Folder) outside wordpress root directory, default: inside</td>
+<td>use "outside", if you want to use any directory (Folder) outside WordPress root directory, default: inside</td>
 <td><code>[file_manager_advanced login="yes" roles="author,editor,administrator" path="wp-content/uploads" path_type="inside"]</code><div><strong>Use "url" parameter with outside as url = "https://anyoutsidewebsite.com"</strong></div></td>
 </tr>
 <tr>
@@ -152,9 +173,9 @@
 <tr>
 <td>ui</td>
 <td>
-    With this option to can control the UI of the file manager. There are some options given.<br>
-    1) files<br>2) toolbar<br>3) tree<br>4) path<br>5) stat
-   </td>
+	With this option to can control the UI of the file manager. There are some options given.<br>
+	1) files<br>2) toolbar<br>3) tree<br>4) path<br>5) stat
+	</td>
 <td> 1) files -> This option will display only files (no toolbar, no left side bar) (use ui="files" in shortcode)<br>
 2) toolbar,tree,path,stat -> These options will display whole file manager ui like toolbar etc. Use: ui="toolbar,tree,path,stat". Also you can remove any option from the list as per your requirements. Default: blank (all)</td>
 <td><code>[file_manager_advanced login="yes" roles="author,editor,administrator" path="wp-content" path_type="inside" hide="plugins" operations="mkdir,download" block_users="1,5" view="grid" theme="light" dateformat="M d, Y h:i A" hide_path="no" enable_trash="no" height="" width="" ui="toolbar,tree,path,stat"]</code></td>
@@ -162,7 +183,7 @@
 <tr>
 <td>allowed_upload</td>
 <td>1) If you want to upload all file formats then use upload_allow="all" option.<br>
-    2) If you want to upload specific mime types like "image/png" then upload_allow= "image/vnd.adobe.photoshop,image/png". You can add more mime type separated by comma(,). <a href="https://advancedfilemanager.com/advanced-file-manager-mime-types/" target="_blank">Click here</a> for more mime types. </td>
+	2) If you want to upload specific mime types like "image/png" then upload_allow= "image/vnd.adobe.photoshop,image/png". You can add more mime type separated by comma(,). <a href="https://advancedfilemanager.com/advanced-file-manager-mime-types/" target="_blank">Click here</a> for more mime types. </td>
 <td>By using this option you can allow and restrict specific file mime types to upload. Default: all</td>
 <td><code>[file_manager_advanced login="yes" roles="author,editor,administrator" path="wp-content" path_type="inside" hide="plugins" operations="mkdir,download" block_users="1,5" view="grid" theme="light" dateformat="M d, Y h:i A" hide_path="no" enable_trash="no" height="" width="" ui="toolbar,tree,path,stat" upload_allow= "image/vnd.adobe.photoshop,image/png"]</code></td>
 </tr>
@@ -174,50 +195,55 @@
 </tr>
 
 </table>
-<h3><?php _e('File Commands Supported', 'file-manager-advanced');?></h3>
-<?php $commands = array(
-    'mkdir' => 'Create new directory or folder',
-    'mkfile' => 'Create new file',
-    'rename' => 'Rename a file or folder',
-    'duplicate' => 'Duplicate or clone a folder or file',
-    'paste' => 'Paste a file or folder',
-    'archive' => 'Create a archive or zip',
-    'extract' => 'Extract archive or zipped file',
-    'copy' => 'Copy files or folders',
-    'cut' => 'Simple cut a file or folder',
-    'edit' => 'Edit a file like php, js, html, text etc',
-    'rm' => 'Remove or delete files and folders',
-    'download' => 'Download files and folders',
-    'upload' => 'Upload files',
-    'search' => 'Search files and folders',
-    'info' => 'Info of files and folders',
-    ); ?>
-  <table class="form-table" border="1" style="text-align:center">
+<h3><?php esc_html_e( 'File Commands Supported', 'file-manager-advanced' ); ?></h3>
+	<?php
+	$commands = array(
+		'mkdir'     => 'Create new directory or folder',
+		'mkfile'    => 'Create new file',
+		'rename'    => 'Rename a file or folder',
+		'duplicate' => 'Duplicate or clone a folder or file',
+		'paste'     => 'Paste a file or folder',
+		'archive'   => 'Create a archive or zip',
+		'extract'   => 'Extract archive or zipped file',
+		'copy'      => 'Copy files or folders',
+		'cut'       => 'Simple cut a file or folder',
+		'edit'      => 'Edit a file like php, js, html, text etc',
+		'rm'        => 'Remove or delete files and folders',
+		'download'  => 'Download files and folders',
+		'upload'    => 'Upload files',
+		'search'    => 'Search files and folders',
+		'info'      => 'Info of files and folders',
+	);
+	?>
+	<table class="form-table" border="1" style="text-align:center">
 	<tr>
-		<td><strong><?php _e('Command', 'file-manager-advanced');?></strong></td>
-		<td><strong><?php _e('Description', 'file-manager-advanced');?></strong></td>
+		<td><strong><?php esc_html_e( 'Command', 'file-manager-advanced' ); ?></strong></td>
+		<td><strong><?php esc_html_e( 'Description', 'file-manager-advanced' ); ?></strong></td>
 	</tr>
-   <?php 
-   foreach($commands as $c => $d){ ?>
-    <tr>
-	    <td><?php echo esc_attr($c);?></td>
-		<td><?php echo esc_attr($d);?></td>
+	<?php
+	foreach ( $commands as $c => $d ) {
+		?>
+	<tr>
+		<td><?php echo esc_attr( $c ); ?></td>
+		<td><?php echo esc_attr( $d ); ?></td>
 	</tr>
-   <?php } ?>
-   </table>
-<h3><?php _e('Languages Supported', 'file-manager-advanced');?></h3>
-<?php $locales = $this->langs->locales(); ?>
+	<?php } ?>
+	</table>
+<h3><?php esc_html_e( 'Languages Supported', 'file-manager-advanced' ); ?></h3>
+	<?php $locales = $this->langs->locales(); ?>
 <table class="form-table" border="1" style="text-align:center">
 	<tr>
-		<td><strong><?php _e('Code', 'file-manager-advanced');?></strong></td>
-        <td><strong><?php _e('Language', 'file-manager-advanced');?></strong></td>
+		<td><strong><?php esc_html_e( 'Code', 'file-manager-advanced' ); ?></strong></td>
+		<td><strong><?php esc_html_e( 'Language', 'file-manager-advanced' ); ?></strong></td>
 	</tr>
-	<?php foreach($locales as $lang => $code) {?>
+	<?php foreach ( $locales as $lang => $code ) { ?>
 	<tr>
-		<td><?php echo esc_attr($code);?></td>
-        <td><?php echo esc_attr($lang);?></td>
+		<td><?php echo esc_attr( $code ); ?></td>
+		<td><?php echo esc_attr( $lang ); ?></td>
 	</tr>
 	<?php } ?>
 </table>
 <?php } ?>
 </div>
+<?php
+// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals

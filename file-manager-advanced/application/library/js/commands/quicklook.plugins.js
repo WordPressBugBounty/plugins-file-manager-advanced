@@ -1797,7 +1797,8 @@ elFinder.prototype.commands.quicklook.plugins = [
 			error = function() {
 				prettify = function() { return false; };
 				_PR && (window.PR = _PR);
-				PR = false;
+				// AFM-1086: never latch PR=false. Empty/failed prettify CDN must not
+				// permanently disable text quicklook (cmd:get) on later opens.
 			},
 			prettify = function(node) {
 				if (fm.options.cdns.prettify) {
@@ -1828,6 +1829,7 @@ elFinder.prototype.commands.quicklook.plugins = [
 						error : error
 					});
 				} else {
+					// AFM intentionally clears CDN prettify — keep plain-text preview.
 					error();
 				}
 			},

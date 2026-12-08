@@ -14,8 +14,10 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-// Load composer autoloader
-if (file_exists(__DIR__ . '/../vendor/autoload.php')) {
+// Load PhpParser only when analysis runs (scoped autoloader).
+if ( function_exists( 'fma_load_php_parser' ) ) {
+    fma_load_php_parser();
+} elseif ( file_exists( __DIR__ . '/../vendor/autoload.php' ) ) {
     require_once __DIR__ . '/../vendor/autoload.php';
 }
 
@@ -35,6 +37,10 @@ class FMA_PhpDebugAnalyzer {
             'debug_info' => array(),
             'message' => ''
         );
+
+        if ( function_exists( 'fma_load_php_parser' ) ) {
+            fma_load_php_parser();
+        }
 
         // Check if nikic/php-parser is available
         if (!class_exists('PhpParser\ParserFactory')) {

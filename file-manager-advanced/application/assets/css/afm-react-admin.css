@@ -1044,7 +1044,7 @@ body.toplevel_page_file_manager_advanced_ui .afm__left-side > .description {
 	min-width: 0;
 }
 
-.afm-pro-upgrade-banner__feature img {
+.afm-pro-upgrade-banner__feature > img:first-of-type {
 	display: block;
 	width: 15px;
 	height: 13px;
@@ -1058,11 +1058,15 @@ body.toplevel_page_file_manager_advanced_ui .afm__left-side > .description {
 	color: #003844;
 }
 
-.afm-pro-upgrade-banner__feature img.afm-pro-upgrade-banner__notif-badge {
+.afm-pro-upgrade-banner__feature--notifications {
+	flex-wrap: nowrap;
+	gap: 10px;
+}
+
+.afm-pro-upgrade-banner__feature .afm-pro-upgrade-banner__notification-channels {
 	display: block;
 	width: 52px;
 	height: 32px;
-	margin-left: 4px;
 	flex-shrink: 0;
 	object-fit: contain;
 }
@@ -1406,7 +1410,7 @@ body.toplevel_page_file_manager_advanced_ui .afm__left-side > .description {
 	display: block;
 	height: 40px;
 	width: auto;
-	max-width: 165px;
+	max-width: 240px;
 }
 
 .afm-header-versions {
@@ -2291,9 +2295,11 @@ body.toplevel_page_file_manager_advanced_ui .afm__left-side > .description {
 
 .afm-settings-subnav {
 	display: flex;
-	align-items: center;
-	gap: 10px;
-	padding: 0px 20px 0px 20px;
+	align-items: flex-end;
+	flex-wrap: nowrap;
+	gap: 0;
+	min-height: 48px;
+	padding: 0 20px;
 	background: #ffffff;
 	border-bottom: 1px solid #f1f1f1;
 	box-sizing: border-box;
@@ -2303,20 +2309,21 @@ body.toplevel_page_file_manager_advanced_ui .afm__left-side > .description {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	padding: 10px 20px 20px;
+	padding: 14px 20px 11px;
 	margin: 0;
 	border: 0;
-	border-bottom: 1px solid transparent;
+	border-bottom: 3px solid transparent;
 	background: transparent;
 	color: #a7aaad;
 	font-size: 14px;
 	font-weight: 400;
-	line-height: normal;
+	line-height: 1.2;
 	text-decoration: none;
 	cursor: pointer;
 	box-sizing: border-box;
 	outline: none;
 	box-shadow: none;
+	white-space: nowrap;
 }
 
 .afm-settings-subnav__tab:focus,
@@ -2329,15 +2336,12 @@ body.toplevel_page_file_manager_advanced_ui .afm__left-side > .description {
 
 .afm-settings-subnav__tab:hover {
 	color: #3f6972;
-	border-bottom: 3px solid #3f6972;
-	padding-bottom: 18px;
 }
 
 .afm-settings-subnav__tab.is-active {
 	color: #3f6972;
 	font-weight: 500;
-	border-bottom: 3px solid #3f6972;
-	padding-bottom: 18px;
+	border-bottom-color: #3f6972;
 }
 
 .afm-settings-body {
@@ -2658,7 +2662,7 @@ body.toplevel_page_file_manager_advanced_ui .afm__left-side > .description {
 
 .afm-field-help {
 	margin: 4px 0 0;
-	font-size: 12px;
+	font-size: 10px;
 	font-weight: 300;
 	color: #4b5563;
 	line-height: 1.4;
@@ -2885,24 +2889,21 @@ body.toplevel_page_file_manager_advanced_ui .afm__left-side > .description {
 }
 
 .afm-input--path .afm-input__prefix {
-	flex: 0 1 46%;
-	max-width: 360px;
-	padding: 10px 12px 10px 10px;
+	flex: 0 1 auto;
+	max-width: 55%;
+	padding: 10px 0 10px 10px;
 	font-size: 12px;
 	font-weight: 300;
 	color: #4b5563;
-	line-height: 1.2;
+	line-height: 1;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	word-break: normal;
-	border-right: 1px solid #e7eaee;
-	background: #f8fafc;
 }
 
 .afm-input--path input {
 	flex: 1 1 auto;
-	min-width: 220px;
+	min-width: 0;
 	width: auto !important;
 	max-width: none !important;
 	margin: 0 !important;
@@ -2919,17 +2920,6 @@ body.toplevel_page_file_manager_advanced_ui .afm__left-side > .description {
 
 .afm-input--path:focus-within {
 	border-color: #3f6972;
-}
-
-@media (max-width: 768px) {
-	.afm-input--path .afm-input__prefix {
-		flex-basis: 42%;
-		max-width: 42%;
-	}
-
-	.afm-input--path input {
-		min-width: 0;
-	}
 }
 
 .afm-field-input input[type="text"],

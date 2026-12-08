@@ -75,6 +75,9 @@ function showConsentModal() {
 } )();
 
 const sendPostSMTPRequest = async function( status, consentGiven ) {
+    if ( ! consentGiven ) {
+        return true;
+    }
     try {
         const params = {
             action: 'post_smtp_request',

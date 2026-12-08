@@ -1,17 +1,48 @@
-import React, { Suspense, useEffect } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { useHashNavigation } from '../hooks/useHashNavigation';
 import { isFmOnlyAccess } from '../utils/access';
+import { __ } from '../i18n';
 import Icon from './Icon';
-import ProOverlay from './ProOverlay';
+import AfmTabErrorBoundary from './AfmTabErrorBoundary';
+import Dashboard from './Dashboard';
+import SettingsPanel from './SettingsPanel';
+import ProTabUpsell from './ProTabUpsell';
 
-const Dashboard = React.lazy(() => import('./Dashboard'));
 const FileManagerPanel = React.lazy(() => import('./FileManagerPanel'));
-const SettingsPanel = React.lazy(() => import('./SettingsPanel'));
-const LogsPanel = React.lazy(() => import('./LogsPanel'));
-const NotificationsPanel = React.lazy(() => import('./NotificationsPanel'));
-const IntegrationsPanel = React.lazy(() => import('./IntegrationsPanel'));
 const DocumentationPanel = React.lazy(() => import('./DocumentationPanel'));
-const PlanAccessPanel = React.lazy(() => import('./PlanAccessPanel'));
+
+function ProAdminPanel({ panelKey }) {
+  const [panelReady, setPanelReady] = useState(
+    () => typeof window !== 'undefined' && Boolean(window.AFMProAdmin?.[panelKey])
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return undefined;
+    }
+    if (window.AFMProAdmin?.[panelKey]) {
+      setPanelReady(true);
+      return undefined;
+    }
+    const onReady = () => {
+      if (window.AFMProAdmin?.[panelKey]) {
+        setPanelReady(true);
+      }
+    };
+    window.addEventListener('afm-pro-admin-ready', onReady);
+    return () => window.removeEventListener('afm-pro-admin-ready', onReady);
+  }, [panelKey]);
+
+  const Panel = panelReady && typeof window !== 'undefined' ? window.AFMProAdmin?.[panelKey] : null;
+  if (!Panel) {
+    return (
+      <div className="afm-pro-panel-loading" style={{ padding: '32px', textAlign: 'center' }}>
+        {__( 'Loading Pro features…', 'file-manager-advanced' )}
+      </div>
+    );
+  }
+  return <Panel />;
+}
 
 function getShellAssetUrl(filename) {
   const base = (window.afmReact?.pluginUrl || window.afm_object?.plugin_url || '/wp-content/plugins/file-manager-advanced/') + 'application/assets/images/shell/';
@@ -21,6 +52,9 @@ function getShellAssetUrl(filename) {
 export default function App() {
   const fmOnlyAccess = isFmOnlyAccess();
   const [activeTab, changeTab] = useHashNavigation();
+  const hasPro = window.afmReact?.hasPro || false;
+  const hasFileLogs = window.afmReact?.hasFileLogs || false;
+  const pricingUrl = window.afmReact?.pricingUrl || 'https://advancedfilemanager.com/pricing/';
 
   useEffect(() => {
     if (!fmOnlyAccess) {
@@ -31,71 +65,43 @@ export default function App() {
     }
   }, [fmOnlyAccess, activeTab, changeTab]);
 
+  const prevTabRef = useRef(activeTab);
+
   useEffect(() => {
-    if (activeTab !== 'settings') {
+    const prev = prevTabRef.current;
+    prevTabRef.current = activeTab;
+
+    if (prev === 'settings' && activeTab !== 'settings') {
       sessionStorage.setItem('afm-settings-subtab', 'general-settings');
     }
-    if (activeTab !== 'notifications') {
+    if (prev === 'notifications' && activeTab !== 'notifications') {
       sessionStorage.setItem('afm-notifications-subtab', 'email');
     }
-    if (activeTab !== 'extension') {
+    if (prev === 'extension' && activeTab !== 'extension') {
       sessionStorage.removeItem('afm-extension-integration');
     }
   }, [activeTab]);
 
-  const hasPro = window.afmReact?.hasPro || false;
-  const currentPlan = window.afmReact?.currentPlan || 'free';
-  const pricingUrl = window.afmReact?.pricingUrl || 'https://advancedfilemanager.com/pricing/';
-  const showPlanAccess = window.afmReact?.showPlanAccess !== false;
-  const freeVersion = window.afmReact?.version || '6.0.0';
+  const freeVersion = window.afmReact?.version || '6.0.1';
   const proVersion = window.afmReact?.proVersion;
 
-  const showGetProTab = showPlanAccess && !fmOnlyAccess && (!hasPro || (hasPro && (currentPlan === 'basic' || currentPlan === 'professional')));
-
-  useEffect(() => {
-    if (!showPlanAccess && activeTab === 'planaccess') {
-      changeTab('dashboard');
-    }
-  }, [showPlanAccess, activeTab, changeTab]);
-
-  const isTabAvailable = (tabId) => {
-    if (!hasPro) {
-      return ['dashboard', 'filemanager', 'settings', 'docs'].includes(tabId);
-    }
-
-    if (currentPlan === 'business') {
-      return true;
-    }
-
-    if (currentPlan === 'professional') {
-      if (tabId === 'extension') {
-        return false;
-      }
-      return true;
-    }
-
-    if (currentPlan === 'basic') {
-      if (tabId === 'extension') {
-        return false;
-      }
-      return true;
-    }
-
-    return true;
-  };
-
-  // Free Figma: no PRO badges on tabs. Pro tiers keep badges for locked features.
-  const showProBadge = (tabId) => hasPro && !isTabAvailable(tabId);
-
   const allTabs = [
-    { id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
-    { id: 'filemanager', label: 'File Manager', icon: 'filemanager' },
-    { id: 'settings', label: 'Settings', icon: 'settings' },
-    { id: 'logs', label: 'Logs', icon: 'logs' },
-    { id: 'notifications', label: 'Notifications', icon: 'notifications' },
-    { id: 'extension', label: 'Integrations', icon: 'extension' },
-    { id: 'docs', label: 'Documentation', icon: 'docs' },
+    { id: 'dashboard', label: __( 'Dashboard', 'file-manager-advanced' ), icon: 'dashboard' },
+    { id: 'filemanager', label: __( 'File Manager', 'file-manager-advanced' ), icon: 'filemanager' },
+    { id: 'settings', label: __( 'Settings', 'file-manager-advanced' ), icon: 'settings' },
   ];
+  if (hasPro) {
+    if (hasFileLogs) {
+      allTabs.push({ id: 'logs', label: __( 'Logs', 'file-manager-advanced' ), icon: 'logs' });
+    }
+    allTabs.push({ id: 'notifications', label: __( 'Notifications', 'file-manager-advanced' ), icon: 'notifications' });
+    allTabs.push({ id: 'extension', label: __( 'Integrations', 'file-manager-advanced' ), icon: 'extension' });
+  } else {
+    allTabs.push({ id: 'logs', label: __( 'Logs', 'file-manager-advanced' ), icon: 'logs' });
+    allTabs.push({ id: 'notifications', label: __( 'Notifications', 'file-manager-advanced' ), icon: 'notifications' });
+    allTabs.push({ id: 'extension', label: __( 'Integrations', 'file-manager-advanced' ), icon: 'extension' });
+  }
+  allTabs.push({ id: 'docs', label: __( 'Documentation', 'file-manager-advanced' ), icon: 'docs' });
   const tabs = fmOnlyAccess ? allTabs.filter((tab) => tab.id === 'filemanager') : allTabs;
 
   return (
@@ -105,9 +111,9 @@ export default function App() {
         <div className="afm-header-banner__brand">
           <img
             className="afm-header-banner__logo"
-            src={getShellAssetUrl('logo-new.svg')}
-            alt="Advanced File Manager"
-            width={184}
+            src={getShellAssetUrl('logo.svg')}
+            alt={__( 'Advanced File Manager', 'file-manager-advanced' )}
+            width={240}
             height={40}
           />
         </div>
@@ -130,13 +136,7 @@ export default function App() {
             <div className="afm-pills">
               {tabs.map((tab) => {
                 const isActive = activeTab === tab.id;
-                const tabHref = tab.id === 'settings'
-                  ? '#/settings/general-settings'
-                  : tab.id === 'notifications'
-                    ? '#/notifications/email'
-                    : tab.id === 'extension'
-                      ? '#/extension'
-                      : `#/${tab.id}`;
+                const tabHref = tab.id === 'settings' ? '#/settings/general-settings' : `#/${tab.id}`;
                 return (
                   <a
                     key={tab.id}
@@ -145,12 +145,35 @@ export default function App() {
                     onClick={(e) => {
                       e.preventDefault();
                       if (tab.id === 'filemanager' && activeTab !== 'filemanager') {
+                        // Clear Integrations/OAuth restore state so reload cannot snap hash back.
                         sessionStorage.setItem('afm-active-tab', 'filemanager');
+                        sessionStorage.setItem('afm-force-filemanager', 'true');
                         sessionStorage.removeItem('afm-should-restore-tab');
-                        const url = `${window.location.href.split('#')[0]}#/filemanager`;
-                        if (window.history && window.history.replaceState) {
-                          window.history.replaceState(null, '', url);
-                        } else {
+                        sessionStorage.removeItem('afm-extension-integration');
+                        sessionStorage.removeItem('afm-oauth-redirect');
+                        sessionStorage.removeItem('afm-oauth-redirect-hash');
+                        sessionStorage.removeItem('afm-extension-hash-just-set');
+                        try {
+                          const params = new URLSearchParams(window.location.search);
+                          [
+                            'onedrive_connected', 'onedrive_disconnected', 'onedrive_error',
+                            'dropbox_connected', 'dropbox_disconnected', 'dropbox_error',
+                            'googledrive_connected', 'googledrive_disconnected', 'googledrive_error',
+                            'pcloud_connected', 'pcloud_disconnected', 'pcloud_error',
+                            'redirect_hash', 'redirect_to', 'error_msg',
+                          ].forEach((key) => params.delete(key));
+                          const action = params.get('action');
+                          if (action && String(action).indexOf('disconnect-') === 0) {
+                            params.delete('action');
+                          }
+                          const qs = params.toString();
+                          const url = `${window.location.pathname}${qs ? `?${qs}` : ''}#/filemanager`;
+                          if (window.history && window.history.replaceState) {
+                            window.history.replaceState(null, '', url);
+                          } else {
+                            window.location.hash = '#/filemanager';
+                          }
+                        } catch (err) {
                           window.location.hash = '#/filemanager';
                         }
                         window.location.reload();
@@ -161,30 +184,22 @@ export default function App() {
                   >
                     <Icon name={tab.icon} active={isActive} />
                     <span className="afm-pill__label">{tab.label}</span>
-                    {showProBadge(tab.id) && (
-                      <span className="afm-pill__pro-tag">PRO</span>
-                    )}
                   </a>
                 );
               })}
-              {showGetProTab && (
+              {!hasPro && (
                 <a
                   className="afm-pill afm-pill-pro"
-                  href={!hasPro ? pricingUrl : '#/planaccess'}
-                  target={!hasPro ? '_blank' : undefined}
-                  rel={!hasPro ? 'noopener noreferrer' : undefined}
+                  href={pricingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   onClick={(e) => {
-                    if (!hasPro) {
-                      e.preventDefault();
-                      window.open(pricingUrl, '_blank');
-                    } else {
-                      e.preventDefault();
-                      changeTab('planaccess');
-                    }
+                    e.preventDefault();
+                    window.open(pricingUrl, '_blank');
                   }}
                 >
                   <Icon name="pro" />
-                  <span className="afm-pill__label">Get Pro</span>
+                  <span className="afm-pill__label">{__( 'Get Pro', 'file-manager-advanced' )}</span>
                 </a>
               )}
             </div>
@@ -192,8 +207,9 @@ export default function App() {
         </div>
       )}
 
+      <AfmTabErrorBoundary>
       <Suspense fallback={
-        <div style={{ padding: '50px', display: 'flex', justifyContent: 'center' }}>
+        <div className="afm-tab-panel" style={{ padding: '50px', display: 'flex', justifyContent: 'center' }}>
           <div className="spinner is-active" style={{ float: 'none' }}></div>
         </div>
       }>
@@ -214,30 +230,35 @@ export default function App() {
           <SettingsPanel />
         )}
 
-        {!fmOnlyAccess && activeTab === 'logs' && (
-          <ProOverlay shouldShow={!isTabAvailable('logs')} waitForContentReady>
-            <LogsPanel />
-          </ProOverlay>
+        {!fmOnlyAccess && !hasPro && activeTab === 'logs' && <ProTabUpsell tabKey="logs" />}
+
+        {!fmOnlyAccess && !hasPro && activeTab === 'notifications' && (
+          <ProTabUpsell tabKey="notifications" />
         )}
 
-        {!fmOnlyAccess && activeTab === 'notifications' && (
-          <NotificationsPanel />
+        {!fmOnlyAccess && !hasPro && activeTab === 'extension' && (
+          <ProTabUpsell tabKey="extension" />
         )}
 
-        {!fmOnlyAccess && activeTab === 'extension' && (
-          <ProOverlay shouldShow={!isTabAvailable('extension')}>
-            <IntegrationsPanel />
-          </ProOverlay>
+        {!fmOnlyAccess && hasPro && hasFileLogs && activeTab === 'logs' && (
+          <ProAdminPanel panelKey="LogsPanel" />
+        )}
+
+        {!fmOnlyAccess && hasPro && activeTab === 'notifications' && (
+          <ProAdminPanel panelKey="NotificationsPanel" />
+        )}
+
+        {!fmOnlyAccess && hasPro && activeTab === 'extension' && (
+          <ProAdminPanel panelKey="IntegrationsPanel" />
         )}
 
         {!fmOnlyAccess && activeTab === 'docs' && (
-          <DocumentationPanel />
-        )}
-
-        {showPlanAccess && !fmOnlyAccess && activeTab === 'planaccess' && (
-          <PlanAccessPanel />
+          <div className="afm-tab-panel">
+            <DocumentationPanel />
+          </div>
         )}
       </Suspense>
+      </AfmTabErrorBoundary>
     </div>
   );
 }

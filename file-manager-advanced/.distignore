@@ -1,0 +1,73 @@
+# WordPress.org release: apply this file on every ZIP (G00-013).
+#   scripts/build-org-zip.sh
+#   wp dist-archive /path/to/file-manager-advanced
+# .distignore is included in the org package so reviewers see the policy.
+#
+# Internal docs — never ship on WordPress.org (PLUGIN-G00-032).
+/AFM-*.md
+/AFM-AUDIT-REMEDIATION-STATUS.md
+/AFM-1035-security-boundary-matrix.md
+/AFM-1035-traceability.md
+/AFM-free-pro-reference-audit.md
+/node_modules
+/application/assets/node_modules
+/.git
+/.github
+/.cursor
+/agent-transcripts
+/application/assets/src/components/LogsPanel.js
+/application/assets/src/components/NotificationsPanel.js
+/application/assets/src/components/IntegrationsPanel.js
+/application/assets/src/components/PlanAccessPanel.js
+/application/assets/src/components/integrations
+/application/assets/src
+/application/assets/package-lock.json
+/application/library/Jakefile.js
+/application/library/bower.json
+/application/library/.gitignore
+/application/library/php-parser/composer.lock
+/application/library/img/src/
+/application/library/codemirror/mode/**/index.html
+**/.gitkeep
+/application/fma-oauth-legacy-redirect.php
+/application/logs
+/application/svg-sanitizer/includes/
+/application/svg-sanitizer/src/svg-scanner.php
+/application/svg-sanitizer/includes/phpunit
+/application/svg-sanitizer/phpunit.xml
+/application/svg-sanitizer/README.md
+/application/svg-sanitizer/phpcs.xml
+/application/library/php/.tmp/
+/application/library/php/.tmp/**
+*.otoken
+/application/library/elfinder.html
+/application/library/elfinder.legacy.html
+/application/library/jquery/
+/scripts/
+/scripts/secret-scan.sh
+*.map
+/application/assets/dist/*.map
+/application/svg-sanitizer/includes/sebastian
+/application/svg-sanitizer/includes/theseer
+/application/svg-sanitizer/includes/phpunit
+/application/svg-sanitizer/includes/myclabs
+/application/svg-sanitizer/includes/phar-io
+/application/svg-sanitizer/includes/doctrine
+**/*.psd
+**/*.xcf
+**/*.pxm
+# Pro-only elFinder theme assets (Free org ZIP must not ship locked theme CSS).
+/application/library/themes/bootstrap/
+/application/library/themes/dark/
+/application/library/themes/grey/
+/application/library/themes/m-light/
+/application/library/themes/moono/
+/application/library/themes/windows10/
+/application/library/main.default.js
+/application/library/main-minimal.default.js
+# Pro-only CodeMirror themes (Free runtime only loads allowlisted CSS).
+/application/library/codemirror/theme/*
+!/application/library/codemirror/theme/3024-day.css
+!/application/library/codemirror/theme/3024-night.css
+!/application/library/codemirror/theme/base16-dark.css
+!/application/library/codemirror/theme/base16-light.css

@@ -1,38 +1,40 @@
- === Advanced File Manager – Ultimate File Manager for WordPress And Document Library Solution ===
+=== File Manager Advanced ===
 Contributors: wpexpertsio, saadiqbal
-Tags: file-manager, wp-file-manager, document management, ftp, advance-file-manager
-Requires at least: 4.0
-Tested up to: 7.1.3
-Requires PHP: 7.0
-Stable tag: 6.0.0
+Tags: file-manager, document management, document library, ftp, file browser
+Requires at least: 6.6
+Tested up to: 7.2
+Requires PHP: 7.4
+Stable tag: 6.0.1
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
-Use Advanced File Manager to manage WordPress files, create archives, monitor storage limits, and build document libraries all directly from your WordPress dashboard!
+Use File Manager Advanced to manage WordPress files, create archives, monitor storage limits, and build document libraries directly from your dashboard.
 
 == Description ==
 
+Manage WordPress files from the dashboard: uploads, archives, and document libraries.
+
+See **Features** below for the full list. Useful links:
+
 [Buy Pro](https://advancedfilemanager.com/pricing/?utm_source=wp_org&utm_medium=readme&utm_campaign=buy_now) | [Live Demo](https://filemanageradvanced-demo.instawp.xyz/?utm_source=wp_org&utm_medium=readme&utm_campaign=live_demo) | [Documentation](https://advancedfilemanager.com/documentation/?utm_source=wp_org&utm_medium=readme&utm_campaign=documentation) | [Support](https://objectsws.atlassian.net/servicedesk/customer/portal/37)
 
-**Manage WordPress files and folders with ease all from your dashboard!**
+== Installation ==
 
-Are you tired of managing your WordPress site files via FTP clients or hosting control panels like cPanel, hPanel, Plesk, DirectAdmin, or other hosting panels? 😖
+**Manage WordPress files and create document libraries with ease!**
 
-If that is the case, then ✨ **Download Advanced File Manager Now!** ✨
+Are you tired of managing your WordPress site files via FTP clients or hosting control panels like cPanel, hPanel, Plesk, DirectAdmin, or other hosting panels?
 
-With this WordPress file manager plugin, you can perform multiple file operations, such as **Copy, Paste, Rename, Edit, Delete, Upload, Download, Create an archive (Zip archive), etc.,** directly from the WordPress dashboard—no need for any cPanel, FTP or other hosting panels.
-
-The best part is that this WordPress file manager plugin also allows you to access files outside of the WordPress root directory, which means you can create a fully functional document library with download controls as well. 😃
+With this WordPress file manager plugin, you can perform file operations such as copy, paste, rename, edit, delete, upload, download, and create archives directly from the WordPress dashboard.
 
 Whether you are a developer or a beginner, this file management plugin has something for everyone.
 
 ### ⚡  Key Features That Make This WordPress File Manager a Complete File Management Solution!
 
-✅ **Storage Limit Dashboard:** Monitor storage usage and access file manager settings directly from the dashboard for convenient file management.
-
 ✅ **Flexible Root Directory Access:** You can easily set and modify the root directory path, which allows you to access specific files according to your development requirements.
 
 ✅ **Access to Internal and External Directories:** Gain complete control over files located both within and outside your WordPress root directory, making file management more flexible.
+
+✅ **Frontend File Management [Pro]:** Use the dedicated Advanced File Manager block or shortcode to provide logged-in and non-logged-in users access to manage files on the front end. You can also control access by user roles and permissions.
 
 ✅ **Complete File Operations:** Perform all essential file operations such as copy, paste, rename, edit, delete, upload, download, and even create an archive (Zip archive) directly from your WordPress dashboard.
 
@@ -54,13 +56,11 @@ Whether you are a developer or a beginner, this file management plugin has somet
 
 ✅ **Keyboard Shortcuts:** Speed up your file management tasks by using a range of keyboard shortcuts for common operations.
 
-✅ **Code Editor:** Edit and customize files directly within the File Manager using the built-in code editor.
+✅ **Debug in Code Editor:** Identify and fix issues directly in the file editor (code editor) to prevent fatal errors and ensure smooth site performance.
 
 ✅ **Media Previews:** Simplify media file management by previewing video and audio files instantly.
 
 ✅ **Large Files & Folder Upload Support:** The file manager allows you to upload large files and folders quickly by uploading them in chunks, ensuring a smoother file transfer process.
-
-✅  **Maximum Upload File Size Limit:** Set the maximum upload file size through Advanced File Manager settings to control file uploads according to your requirements. The effective limit is also subject to your WordPress and hosting server configurations.
 
 ✅ **Advanced File Search and Sorting:** Quickly find and organize your files with a smart file organizer for WordPress.
 
@@ -70,7 +70,7 @@ Whether you are a developer or a beginner, this file management plugin has somet
 
 ✅ **Multi-Selection:** Select multiple files or folders at once to perform bulk operations and improve folder structure.
 
-✅ **Seamless UI/UX:** Enjoy a streamlined interface with intuitive navigation and convenient access to file management tools, making everyday file operations easier from your WordPress dashboard.
+✅ **Responsive Design:** The plugin’s responsive design ensures that it works flawlessly on tablets and smartphones, providing a consistent experience across all devices.
 
 ✅ **Image and File Editing:** Edit images and files directly within the plugin, making quick changes without needing additional tools.
 
@@ -80,37 +80,31 @@ Whether you are a developer or a beginner, this file management plugin has somet
 
 ✅ **Recent Directory Access:** Quickly return to previously opened folders. It saves you time by easily jumping to your most recent navigation paths from the folder structure.
 
-✅ **Email Notifications:** Get notified by email whenever a file or folder is created or deleted. Admins receive alerts for this activity, and users are informed when their files are removed, keeping everyone updated without needing to check manually.
+✅ **Email Notifications [Pro]:** Get notified by email whenever a file or folder is created or deleted. Admins receive alerts for this activity, and users are informed when their files are removed, keeping everyone updated without needing to check manually. (Available with File Manager Advanced Pro.)
 
-✅ **Flexible View Options (Grid/List):** Switch between grid and list views for better navigation of file manager and document libraries/download manager that adapts to various user preferences.
+✅ **Slack Notifications [Pro]:** Stay informed right in Slack when files or folders are added or deleted. Admins get instant updates, helping teams respond quickly and stay in sync without switching tools. (Available with File Manager Advanced Pro.)
 
-✅ **PHP Debug in Code Editor:**Enables developers to run and debug PHP code directly inside the file manager’s editor for quick troubleshooting.
+###⚡ **Manage and Display Document Libraries and File Manager in Front-end [Pro Version]— Key Features**
 
-###⚡ **Manage and Display Document Libraries and File Manager on the Frontend [Pro] — Key Features**
-
-The premium version of Advanced File Manager unlocks even more possibilities by providing a range of customizable features for managing WordPress files, creating document libraries, and offering cloud integration with the WordPress file manager.
+The premium version of Advanced File Manager unlocks even more possibilities by providing a range of customizable features for managing WordPress files, creating document libraries, and offering cloud integration with WordPress file manager.
 Below are the key premium features:
 
-
-✔️ **Frontend File Management:** Allow users to manage files from your website’s frontend using the dedicated Advanced File Manager block or shortcode.
-
-✔️ **Role-Based Access Control:** Control file management access based on WordPress user roles and permissions.
-
-✔️ **Slack Notifications:** Receive Slack notifications when files or folders are added or deleted to keep your team informed of file management activity.
 
 ✔️ **Frontend Access for Logged-In Users:** Enable a secure frontend file manager for logged-in users.
 
 ✔️ **Elementor, Divi, and WordPress Block Support:**  Display your Document library or file manager on the front end of your favorite page builder via Advanced File Manager Block or shortcode.
 
+✔️ **PHP Debug in Code Editor:**Enables developers to run and debug PHP code directly inside the file manager’s editor for quick troubleshooting.
+
 ✔️ **WordPress Database Access (Adminer Data Manager):**With WP Adminer integration, you can securely access and manage the WordPress database.
 
-✔️ **File Logs:** Get detailed logs of complete file operations, including Log ID, User, Date & Time, Event Type, File Path, File Type, and IP Address. Helps you track changes, errors, and activity for better transparency and auditing.
+✔️ **File Logs:** Get detailed logs of complete file operations, including Log ID, User, Date & Time, Event Type, File Path, File Type, and IP Address. It helps you track changes, errors, and activities for better transparency and auditing.
 
 ✔️ **Public File Access for Visitors:** Enable visitors (non-logged-in users) to access resources through a structured document library.
 
 ✔️ **Role-Based File Access Control:** Implement role-based access control to restrict file access by user roles, allowing you to define who can view, edit, or delete files on your website.
 
-✔️ **Individual User Access Control:** Control file access on a user-by-user basis, blocking or restricting specific users from accessing particular files or folders.
+✔️ **Individual User Access Control:** Control file access access on a user-by-user basis, blocking or restricting specific users from accessing particular files or folders.
 
 ✔️ **Private Folder Access:** Create secure folders within your document library for specific users or groups, ensuring only authorized individuals can access sensitive files.
 
@@ -118,33 +112,37 @@ Below are the key premium features:
 
 ✔️ **Personalized User Folders:** Assign users personal folders using this flexible file organizer for WordPress, helping them organize and manage their files in a secure, individualized space.
 
-✔️ **Theme Selection:** Choose from a variety of themes to match the front-end file manager and document library/download manager with your site’s design and branding.
+✔️ **Themes Selection:** Choose from a variety of themes to match the front-end file manager and document library/download manager with your site’s design and branding.
 
 ✔️ **Multilingual Support for Global Access:** Enable language customization to present the file manager interface in your visitors’ preferred language, ideal for global users.
 
 ✔️ **Operations Control for Users:** Manage file access permissions to control which actions users can perform, such as uploading, downloading, or deleting files, via shortcode for precise file management.
 
-✔️ **AI Integration:** Use the built-in AI assistant in the Code Editor to generate, edit, and customize code without leaving the File Manager.
+✔️ **Flexible View Options (Grid/List):** Switch between grid and list views for better navigation of file manager and document libraries/download manager that adapts to various user preferences.
 
-✔️ **Dropbox:** Connect Dropbox to WordPress to manage and sync files directly from your dashboard.
+✔️ **Dropbox:** Enable seamless cloud storage integration with Dropbox to sync files directly from your dashboard.
 
-✔️ **Google Drive:** Connect Google Drive to WordPress to access and manage cloud files from the File Manager.
+✔️ **Google Drive:** Improve productivity with cloud storage integration for Google Drive 
 
-✔️ **OneDrive:** Integrate Microsoft OneDrive to manage cloud-stored files directly from WordPress.
+✔️ **OneDrive:**Use cloud storage integration to manage OneDrive files inside WordPress.
 
-✔️ **Amazon S3:** Connect Amazon S3 to WordPress to manage files stored in your cloud storage buckets.
+✔️ **Amazon S3:**Activate cloud storage integration to connect Amazon S3 with WordPress.
 
-✔️ **pCloud:** Connect pCloud to upload, organize, and manage cloud files directly from the File Manager.
+✔️ **pCloud:** Seamlessly connect your pCloud account to WordPress and manage, upload, and organize files directly from the File Manager, no external tabs or tools required.
 
-✔️ **Cloudflare R2:** Connect Cloudflare R2 to manage files in your cloud storage buckets from WordPress.
+✔️ **Cloudflare R2:** Seamlessly connect your Cloudflare R2 storage to WordPress and manage, upload, and organize files directly from the File Manager, with no external tabs or tools required.
 
-✔️ **Wasabi Hot Cloud Storage:** Connect Wasabi to manage files stored in your cloud storage buckets directly from WordPress.
+✔️ **Digital Ocean (Coming Soon):** Seamlessly connect your DigitalOcean Spaces account to WordPress and manage, upload, and organize files directly from the File Manager, no external tabs or tools required.
 
-✔️ **Google Cloud Storage:** Integrate Google Cloud Storage to access and manage files stored in your cloud buckets.
 
-✔️ **DigitalOcean Spaces (Coming Soon):** Connect DigitalOcean Spaces to manage files stored in your cloud storage buckets from WordPress.
+✔️ **pCloud:** Seamlessly connect your pCloud account to WordPress and manage, upload, and organize files directly from the File Manager, no external tabs or tools required.
 
-✔️ **Azure Blob Storage (Coming Soon):** Connect Azure Blob Storage to manage files stored in your Azure storage containers.
+✔️ **Cloudflare R2:** Seamlessly connect your Cloudflare R2 storage to WordPress and manage, upload, and organize files directly from the File Manager, with no external tabs or tools required.
+
+✔️ **Digital Ocean (Coming Soon):** Seamlessly connect your DigitalOcean Spaces account to WordPress and manage, upload, and organize files directly from the File Manager, no external tabs or tools required.
+
+
+✔️ **AI Integration:** Effortlessly enhance your coding experience with the built-in AI Agent in the Code Editor—create, edit, and customize code instantly without leaving the File Manager.
 
 
 **Get ✨[Advanced File Manager Pro](https://advancedfilemanager.com/pricing/?utm_source=wp_org&utm_medium=afm_product_page)✨ Now!**
@@ -152,8 +150,8 @@ Below are the key premium features:
 
 ### Benefits of Using a WordPress File Manager Plugin Instead of an FTP
 
- Using a WordPress file manager like Advanced File Manager offers numerous advantages over traditional FTP tools. 
-**Ease of Use:** No need for technical expertise or additional software; everything is accessible from your WordPress dashboard.
+ Using a WordPress file manager like Advanced File Manager offers numerous advantages over traditional FTP tools.:
+Ease of Use: No need for technical expertise or additional software—everything is accessible from your WordPress dashboard.
 
 * **No FTP Configuration:** Avoid the hassle of configuring FTP settings or dealing with firewalls and port issues.
 
@@ -173,7 +171,7 @@ Here are some of the compelling reasons to install the Advanced File Manager plu
 
 🌟 **Effortless File Management**
 
-* Access file management tools and settings from the dedicated dashboard.
+* Manage files directly from the WordPress dashboard.
 
 * Perform file operations with a few clicks.
 
@@ -225,8 +223,6 @@ Here are some of the compelling reasons to install the Advanced File Manager plu
 
 * Upload large files and folders with ease.
 
-* Set the maximum upload file size through the File Manager settings. 
-
 
 🌟 **High-Performance & User-Friendly Interface**
 
@@ -239,12 +235,10 @@ Here are some of the compelling reasons to install the Advanced File Manager plu
 * Make quick modifications using the integrated file editor (code editor).
 
 ### AI-Powered Coding Assistant (NEW)
-For developers, we added an AI-powered coding assistant directly in the code editor. You can now write functions, generate CSS or PHP, debug safely, and get instant explanations. It’s like having a coding partner, right inside your WordPress dashboard.
+For developers, we have added an AI-powered coding assistant right into the code editor. You can now write functions, generate CSS or PHP, debug safely, and get instant explanations. It’s like having a coding partner, right inside your WordPress dashboard.
 ### ☁️ **Cloud Apps Integration with WordPress**
 
 You can integrate your favorite cloud apps with WordPress to manage files and document libraries. The list of cloud storage apps is as follows:
-
-* [Wasabi Hot Cloud Storage](https://advancedfilemanager.com/pricing/?utm_source=wp_org&utm_medium=readme&utm_campaign=wasabi) **(Newly Added)**
 
 * [DropBox](https://advancedfilemanager.com/pricing/?utm_source=wp_org&utm_medium=readme&utm_campaign=dropbox)
 
@@ -273,16 +267,16 @@ Advanced File Manager plugin works perfectly with all popular WordPress themes, 
 
 To install and use the Advanced File Manager plugin, make sure that your WordPress site meets the following minimum requirements:
 
-* WordPress Version: 4.0 or higher
+* WordPress Version: 6.6 or higher
 
-* PHP Version: 7.0 or higher
+* PHP Version: 7.4 or higher
 
 * MySQL Version: 5.0 or higher
 
 
 ### 🔑 **How to Use/Install the Advanced File Manager Plugin**
 
-Using the Advanced File Manager plugin is straightforward. Here’s a step-by-step guide to install the WordPress file manager plugin:
+Using the Advanced File Manager plugin is straightforward. Here’s a step-by-step guide to the install the WordPress file manager plugin:
 
 **Step #1: Install the Plugin:**
 
@@ -322,12 +316,12 @@ Using the Advanced File Manager plugin is straightforward. Here’s a step-by-st
 By following these simple steps, you can fully leverage the Advanced File Manager plugin to manage your WordPress site’s files efficiently.
 
 
-== Technical Documentation ==
+### Technical documentation
 
 For more details, 👉 [click here](https://advancedfilemanager.com/documentation/) to check out our detailed step-by-step technical documentation to manage your WordPress files and create document libraries easily.
 
 
-== 🚨 Need Help? Get Expert Assistance ==
+### Need help?
 
 Having trouble with file management or configuring Advanced File Manager? Our expert support team is ready to assist you! 🤝
 
@@ -335,8 +329,74 @@ Whether you face issues with uploading files, customizing settings, or need guid
 
 [Click here](https://objectsws.atlassian.net/servicedesk/customer/portal/37) to contact us for fast and reliable assistance. We’ve got your back! 📞
 
-
 == Frequently Asked Questions ==
+
+= What external services does this plugin use? =
+
+This plugin can connect to external services only when related features are used/configured by an admin.
+
+= OpenAI API =
+- Service endpoint: `https://api.openai.com/v1/models`
+- Purpose: Validate the API key entered for AI assistant features.
+- Trigger: Only when an admin explicitly clicks API key validation in plugin settings.
+- Data sent: The entered API key in the Authorization header.
+- Terms: [https://openai.com/policies/terms-of-use](https://openai.com/policies/terms-of-use)
+- Privacy policy: [https://openai.com/policies/privacy-policy](https://openai.com/policies/privacy-policy)
+
+= GitHub API =
+- Service endpoints: `https://api.github.com/user`, `https://api.github.com/users/{username}/repos`, `https://api.github.com/repos/{username}/{repo}/branches`
+- Purpose: Validate token and fetch repositories/branches for GitHub integration.
+- Trigger: Only when an admin tests/saves GitHub integration settings.
+- Data sent: GitHub username, repository name, and personal access token in request headers.
+- Terms: [https://docs.github.com/en/site-policy/github-terms/github-terms-of-service](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service)
+- Privacy policy: [https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
+
+= Microsoft Identity Platform (OneDrive OAuth) =
+- Service endpoint: `https://login.microsoftonline.com/common/oauth2/v2.0/token`
+- Purpose: Exchange OAuth authorization code for OneDrive access/refresh tokens.
+- Trigger: Only when an admin connects OneDrive integration.
+- Data sent: Client ID, client secret, authorization code, scope, redirect URI.
+- Terms: [https://www.microsoft.com/en/servicesagreement](https://www.microsoft.com/en/servicesagreement)
+- Privacy policy: [https://privacy.microsoft.com/privacystatement](https://privacy.microsoft.com/privacystatement)
+
+= Post SMTP Connect API =
+- Service endpoint: `https://connect.postmansmtp.com/wp-json/update/v1/update`
+- Purpose: Send install-state updates for optional Post SMTP recommendation/notice interaction.
+- Trigger: Only when an admin interacts with the Post SMTP recommendation notice.
+- Data sent: Site URL, notice status, plugin slug, and generated secret key header.
+- Terms: [https://postmansmtp.com/terms-and-conditions/](https://postmansmtp.com/terms-and-conditions/)
+- Privacy policy: [https://postmansmtp.com/privacy-policy/](https://postmansmtp.com/privacy-policy/)
+
+= Freemius SDK =
+- Service endpoint: Freemius API (`https://api.freemius.com` and related Freemius domains used by the SDK)
+- Purpose: Licensing, updates, opt-in analytics/telemetry, and account-related premium operations.
+- Trigger: During Freemius opt-in, license activation, update checks, and premium account actions.
+- Data sent: Site URL, WordPress/plugin version, license/account metadata, and opt-in profile/contact details when explicitly provided.
+- Terms: [https://freemius.com/terms/](https://freemius.com/terms/)
+- Privacy policy: [https://freemius.com/privacy/](https://freemius.com/privacy/)
+
+= AFM Slack app (notifications) =
+- Service endpoint: `https://slack.advancedfilemanager.com`
+- Purpose: OAuth/install flow for Slack notification webhooks when an admin connects Slack.
+- Trigger: Only when an admin starts Slack integration from plugin notifications settings.
+- Data sent: Site admin redirect URL for completing install; webhook URL returned to the site for storing locally.
+- Terms: [https://advancedfilemanager.com/terms/](https://advancedfilemanager.com/terms/)
+- Privacy policy: [https://advancedfilemanager.com/privacy-policy/](https://advancedfilemanager.com/privacy-policy/)
+
+= Google OAuth (Google Drive) =
+- Service endpoints: `https://accounts.google.com/o/oauth2/v2/auth`, Google OAuth token and Drive API hosts as used by the integration.
+- Purpose: Connect Google Drive as a storage volume when configured by an admin.
+- Trigger: Only when an admin connects or uses Google Drive integration (Pro add-on when applicable).
+- Data sent: OAuth client credentials, authorization codes, tokens, and file metadata needed for file operations.
+- Terms: [https://policies.google.com/terms](https://policies.google.com/terms)
+- Privacy policy: [https://policies.google.com/privacy](https://policies.google.com/privacy)
+
+= Dropbox, Amazon S3, pCloud, Cloudflare R2, Wasabi, DigitalOcean Spaces, Google Cloud Storage =
+- Service endpoints: Each provider’s official OAuth and/or storage API endpoints when that integration is enabled.
+- Purpose: Connect cloud storage volumes configured by an admin.
+- Trigger: Only when an admin saves/connects the relevant integration (typically via the Pro add-on).
+- Data sent: API keys, OAuth tokens, bucket/folder names, and file operation payloads required by the provider.
+- Terms and privacy: See each provider’s official terms and privacy policy for the account you connect.
 
 = Can I access folders outside the WordPress root directory? =
 Yes, you can access folders outside the WordPress root directory. Just go to the plugin settings and modify the root path as needed.
@@ -345,27 +405,21 @@ Yes, you can access folders outside the WordPress root directory. Just go to the
 
 Yes, the plugin allows you to connect supported cloud storage apps like Dropbox, Google Drive, OneDrive, Amazon S3, pCloud, Cloudflare R2, and Google Cloud. Once connected, you can browse, upload, download, and organize your cloud files directly from the WordPress dashboard without switching tabs or using external tools.
 
-= What is the Advanced File Manager Dashboard? =
-The Advanced File Manager Dashboard provides a convenient overview of your file management tools and settings in one place, helping you manage files and configure the plugin more efficiently.
-
 = Can I create a ZIP archive of any folder or file and download it? =
 Yes, you can zip and extract archives of any folder or file instantly.
-
-= How can I set the maximum upload file size? =
-You can configure the maximum upload file size through the Max Upload Size Limit setting in Advanced File Manager settings. Set the limit according to your requirements, keeping in mind that your WordPress and hosting server upload limits may also apply.
 
 = Does the plugin work like an FTP client? =
 Yes, the plugin offers a similar experience to FTP clients. You can preview, edit, and manage files or folders directly from your WordPress dashboard without using any external software.
 
 = Where do I report security bugs found in this plugin? =
 
-Please report security bugs found in the source code of the Advanced File Manager Pro plugin through the [Patchstack Vulnerability Disclosure  Program](https://patchstack.com/database/vdp/undefined). The Patchstack team will assist you with verification, CVE assignment, and notify the developers of this plugin.
+Please report security bugs through the [Patchstack Vulnerability Disclosure Program](https://patchstack.com/database/vdp/9e5fbcf7-66cb-41b1-8058-11dc31b6b131). The Patchstack team will assist with verification, CVE assignment, and notifying the developers.
 
 = How can I get support if I encounter issues with Advanced File Manager? =
 If you face any issues, reach out to our expert support team. You can contact us directly via the support page for prompt assistance.
 
 = Can I manage files on the front end of my website? =
-Yes, with the Pro version, you can manage files using a powerful front-end file manager via shortcodes for logged-in and non-logged-in users.
+Yes, with the Pro version, you can manage files using a powerful frontend file manager for logged-in and non-logged-in users using shortcodes.
 
 = Is Advanced File Manager a secure alternative to FTP? =
 Yes, Advanced File Manager is a secure alternative. It offers features like user role restrictions, path privacy, and controlled file operations to enhance site security.
@@ -380,7 +434,7 @@ Yes, you can preview PDFs, images, and media files directly in the file manager 
 Yes, the plugin supports chunked uploads, which allows you to upload large files and entire folders without issues.
 
 = Can I use Advanced File Manager to manage document libraries? =
-Yes, with the Pro version and the Blocks Addon, you can create and manage document libraries with flexible access control.
+Yes, with the Pro version and Shortcode Addon, you can create and manage document libraries with flexible access control.
 
 = Can I control file access based on user roles? =
 Yes, the Pro version lets you set role-based access control, ensuring that only authorized users can view or manage files.
@@ -395,7 +449,7 @@ Yes, you can easily upload files and move them by dragging and dropping them int
 Yes, you can open files in a pop-up editor, make changes, and save them directly without using any external tools.
 
 = Can I switch between different views in the file manager? =
-Yes in the pro version of the plugin, you can toggle between grid view and list view based on your preferences for easier file navigation.
+Yes. The file manager supports grid and list views so you can choose the layout that works best for you.
 
 = Do I need technical knowledge to use the AI Agent? =
 No. The AI Agent is designed to be beginner-friendly. Even if you are not an expert in coding, you can rely on the AI for suggestions and code assistance.
@@ -409,41 +463,42 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 == Screenshots ==
 
-1. Personalized AFM Dashboard.
-2. File and Folder Management.
-3. AI Code Editor (Code Pilot)
-4. Frontend Block Support
-5. File Activity Notifications
-6. Cloud Storage Integrations
-7. Built-in Code Editor (ACE)
-8. File Manager Themes
-9. Php Code debug 
-10. File Preview (PDF)
-11. File Manager Configuration Settings.
-12. Frontend Block Preview.
-13. Role-based Access Control Block
-14. Archive File 
-15. File Activity Logs
-16. Max Upload Limit & File Upload
-17. DB Adminer - Database Management.
-18. Advanced Search & Sorting
+1. File Manager View - Light Theme.
+2. File Manager View - Dark Theme.
+3. Settings
+4. Image Editor
+5. PDF Preview
+6. Compress Files and Folders
+7. Download Files
+8. ACE Editor
+9. Code Mirror
+10. Multiple Themes for File Manager
+11. Multiple Languages for File Manager
 
 
 == Changelog ==
 
-= 6.0.0 - Oct 14, 2026 =
-* New – Introduced a redesigned dashboard featuring hosting storage statistics, an overview of file management, and a quick setup guide.
-* New – Introduced an updated admin UI for settings, integrations, logs, and notifications.
-* Update – Updated the Freemius SDK to the latest version.
-* Security – Improved access control to strengthen plugin security and protect against unauthorized access.
+= 6.0.1 - Dec 07, 2026 =
+* Compatibility - Tested and verified compatibility with WordPress 7.2.
+* Update – Version bump; bundled elFinder updated to 2.1.70, including security fixes.
+* Fix – Post SMTP Connect REST handler now requires the same data-sharing consent as the AJAX handler before contacting the external service.
+* Fix – Public Root Path is now correctly handled for non-admin users when the configured folder is outside the WordPress installation directory.
+* Fix – Resolved a security issue where shared Trash volume could expose administrators' deleted files to lower-privileged users (Advanced File Manager ≤ 6.0.0).
+* Fix – Resolved Public Root Path issues introduced in version 5.4.14.
+* Fix – Restricted file manager access to users authorized through the FMA settings page.
 
-5.4.13 – August 12, 2026
+
+= 6.0.0 - Oct 14, 2026 =
+* New – Introduced a new dashboard with hosting storage stats, an overview, and a quick setup guide.
+* New – Introduced a new admin UI for settings, integrations, logs, and notifications.
+
+= 5.4.13 – August 12, 2026 =
 * Security Fix – Fixed a missing authorization vulnerability in file manager AJAX actions.
 * Security Fix – Fixed a Reflected Cross-Site Scripting (XSS) vulnerability through the `postMessage` `soundFile` parameter.
 * Fix – Resolved an issue preventing files from being deleted when the folder name contains an apostrophe.
 * Fix – Fixed an error that occurred when copying and pasting folders.
 
-5.4.12 – June 09, 2026
+= 5.4.12 – June 09, 2026 =
 * Fix – Resolved compatibility issues with WordPress 7.0.
 * Fix – Fixed an issue preventing direct PDF downloads for non-logged-in users.
 * Fix – Resolved the Cannot redeclare fpassthru() fatal error.
@@ -807,6 +862,6 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 * Languages and File Manager Theme option added.
 
 == Minimum requirements for File Manager Advanced ==
-*   Wordpress 4.0+
-*   PHP > 7.0
+*   WordPress 6.6 or higher
+*   PHP 7.4 or higher
 *   MySQL > 5.0

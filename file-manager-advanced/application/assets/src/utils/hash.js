@@ -3,23 +3,25 @@
  * Uses #/tab format instead of #tab
  */
 
-const VALID_TABS = ['dashboard', 'filemanager', 'settings', 'logs', 'notifications', 'extension', 'docs', 'pro', 'planaccess'];
+const VALID_TABS = ['dashboard', 'filemanager', 'settings', 'logs', 'notifications', 'extension', 'docs', 'pro'];
 
 /**
  * Check if a hash is an elFinder hash
  */
 export function isElFinderHash(hash) {
   if (!hash) return false;
-  const normalized = String(hash).replace(/^#/, '').replace(/^\//, '').toLowerCase();
-  const mainTab = normalized.split('/')[0];
 
-  // Never treat known app routes (including sub-routes) as elFinder hashes.
+  // App routes with sub-tabs (#/settings/general-settings, #/extension/onedrive, …)
+  // must never be treated as elFinder — they match the long alphanumeric heuristic
+  // and would recurse with history.replaceState → Maximum call stack size exceeded.
+  const normalized = String(hash).replace(/^#\/?/, '');
+  const mainTab = normalized.split('/')[0].toLowerCase();
   if (VALID_TABS.includes(mainTab)) {
     return false;
   }
 
-  return normalized.startsWith('elf_') ||
-    (/^[a-z0-9_./=+-]+$/i.test(normalized) && normalized.length > 20);
+  const isValidTab = VALID_TABS.includes(normalized.toLowerCase());
+  return normalized.startsWith('elf_') || (!isValidTab && /^[a-zA-Z0-9_./=+-]+$/.test(normalized) && normalized.length > 20);
 }
 
 /**

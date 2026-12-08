@@ -14,7 +14,6 @@ const PLAN_FEATURES = {
     pcloud: false,
     cloudflarer2: false,
     wasabi: false,
-    digitalocean: false,
     email_notification: true,
     slack_notification: false,
     filelogs: true,
@@ -45,7 +44,6 @@ const PLAN_FEATURES = {
     pcloud: true,
     cloudflarer2: true,
     wasabi: true,
-    digitalocean: false,
     email_notification: true,
     slack_notification: true,
     filelogs: true,
@@ -76,7 +74,6 @@ const PLAN_FEATURES = {
     pcloud: true,
     cloudflarer2: true,
     wasabi: true,
-    digitalocean: false, // Coming soon
     email_notification: true,
     slack_notification: true,
     filelogs: true,

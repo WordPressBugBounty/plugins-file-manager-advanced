@@ -2,9 +2,67 @@ import { useState, useEffect, useRef } from 'react';
 import { getTabFromHash, setHash, isElFinderHash, getCurrentHash } from '../utils/hash';
 import { isFmOnlyAccess } from '../utils/access';
 
-const VALID_TABS = ['dashboard', 'filemanager', 'settings', 'logs', 'notifications', 'extension', 'docs', 'pro', 'planaccess'];
+const VALID_TABS = ['dashboard', 'filemanager', 'settings', 'logs', 'notifications', 'extension', 'docs', 'pro'];
 const VALID_INTEGRATION_IDS = ['ai-code-assistent', 'onedrive', 'google-drive', 'dropbox', 'amazon-s3', 'github', 'google-cloud-storage', 'pcloud', 'cloudflare-r2'];
+const OAUTH_QUERY_KEYS = [
+  'onedrive_connected', 'onedrive_disconnected', 'onedrive_error',
+  'dropbox_connected', 'dropbox_disconnected', 'dropbox_error',
+  'googledrive_connected', 'googledrive_disconnected', 'googledrive_error',
+  'pcloud_connected', 'pcloud_disconnected', 'pcloud_error',
+  'redirect_hash', 'redirect_to', 'error_msg',
+];
 let isUpdatingHashProgrammatically = false;
+
+function stripOauthQueryParams() {
+  try {
+    const urlParams = new URLSearchParams(window.location.search);
+    let changed = false;
+    OAUTH_QUERY_KEYS.forEach((key) => {
+      if (urlParams.has(key)) {
+        urlParams.delete(key);
+        changed = true;
+      }
+    });
+    // Disconnect flow uses action=disconnect-*
+    const action = urlParams.get('action');
+    if (action && String(action).indexOf('disconnect-') === 0) {
+      urlParams.delete('action');
+      changed = true;
+    }
+    if (!changed) {
+      return;
+    }
+    const qs = urlParams.toString();
+    const hash = window.location.hash || '';
+    const newUrl = window.location.pathname + (qs ? `?${qs}` : '') + hash;
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState(null, '', newUrl);
+    }
+  } catch (e) {
+    /* ignore */
+  }
+}
+
+function clearExtensionRestoreFlags() {
+  sessionStorage.removeItem('afm-should-restore-tab');
+  sessionStorage.removeItem('afm-extension-integration');
+  sessionStorage.removeItem('afm-oauth-redirect');
+  sessionStorage.removeItem('afm-oauth-redirect-hash');
+  sessionStorage.removeItem('afm-extension-hash-just-set');
+}
+
+/**
+ * Resolve the "effective" tab for history interceptors.
+ * Prefer sessionStorage when the user just chose File Manager so a stale
+ * activeTabRef (still "extension") cannot snap the hash back.
+ */
+function getEffectiveTab(activeTabRef) {
+  const storedTab = sessionStorage.getItem('afm-active-tab');
+  if (storedTab === 'filemanager' || sessionStorage.getItem('afm-force-filemanager') === 'true') {
+    return 'filemanager';
+  }
+  return (activeTabRef && activeTabRef.current) || storedTab;
+}
 
 /**
  * Simple hook for managing tab navigation via URL hash
@@ -13,6 +71,26 @@ let isUpdatingHashProgrammatically = false;
 export function useHashNavigation() {
   const [activeTab, setActiveTab] = useState(() => {
     if (isFmOnlyAccess()) {
+      return 'filemanager';
+    }
+
+    // Intentional File Manager navigation must beat leftover OAuth query params.
+    const forceFileManager = sessionStorage.getItem('afm-force-filemanager') === 'true';
+    const earlyHash = getCurrentHash();
+    const earlyTab = getTabFromHash();
+    if (forceFileManager || earlyHash === 'filemanager' || earlyTab === 'filemanager') {
+      sessionStorage.removeItem('afm-force-filemanager');
+      clearExtensionRestoreFlags();
+      sessionStorage.setItem('afm-active-tab', 'filemanager');
+      stripOauthQueryParams();
+      if (window.location.hash !== '#/filemanager' && !isElFinderHash(earlyHash)) {
+        const url = window.location.href.split('#')[0] + '#/filemanager';
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState(null, '', url);
+        } else {
+          window.location.hash = '#/filemanager';
+        }
+      }
       return 'filemanager';
     }
 
@@ -139,11 +217,14 @@ export function useHashNavigation() {
         sessionStorage.setItem('afm-should-restore-tab', 'true');
         return 'notifications';
       }
-      if (tab !== 'filemanager') {
-        sessionStorage.setItem('afm-active-tab', tab);
-        sessionStorage.setItem('afm-should-restore-tab', 'true');
-        return tab;
+      if (tab === 'filemanager') {
+        clearExtensionRestoreFlags();
+        sessionStorage.setItem('afm-active-tab', 'filemanager');
+        return 'filemanager';
       }
+      sessionStorage.setItem('afm-active-tab', tab);
+      sessionStorage.setItem('afm-should-restore-tab', 'true');
+      return tab;
     }
     
     if (hash === 'settings' || tab === 'settings') {
@@ -250,7 +331,7 @@ export function useHashNavigation() {
     // CRITICAL: If hash has a valid tab, it's NOT a menu click - preserve the tab
     const hasValidTabInHash = hash && tab && VALID_TABS.includes(tab) && tab !== 'filemanager';
     
-    const isFileManagerMenuClick = (!hash || (hash === 'dashboard' && !shouldRestoreTab)) && !hasExtensionRestoreFlags && !hasValidTabInHash;
+    const isFileManagerMenuClick = !hash && !hasExtensionRestoreFlags && !hasValidTabInHash;
     
     if (isFileManagerMenuClick) {
       // Clear any restore flag to ensure filemanager is shown
@@ -422,6 +503,16 @@ export function useHashNavigation() {
     
     // If hash is elFinder hash, check sessionStorage for saved tab
     if (isElFinderHash(hash)) {
+      // AFM-1088: preserve open-in-new-window target before React rewrites the hash.
+      try {
+        const elfHash = hash.startsWith('elf_') ? hash.slice(4) : hash;
+        if (elfHash) {
+          sessionStorage.setItem('afm-pending-elf-hash', elfHash);
+        }
+      } catch (e) {
+        /* ignore */
+      }
+
       // Check if we just redirected to notifications (from Slack setup)
       const notificationsRedirect = sessionStorage.getItem('afm-notifications-redirect');
       if (notificationsRedirect === 'true') {
@@ -1305,7 +1396,7 @@ export function useHashNavigation() {
     
     // Override pushState
     history.pushState = function(...args) {
-      const currentTab = activeTabRef.current || sessionStorage.getItem('afm-active-tab');
+      const currentTab = getEffectiveTab(activeTabRef);
       
       // Check if elFinder is trying to change hash when we're on non-filemanager tab
       if (currentTab && currentTab !== 'filemanager' && VALID_TABS.includes(currentTab)) {
@@ -1322,32 +1413,25 @@ export function useHashNavigation() {
         // If elFinder hash detected, prevent it and restore our hash
         if (hash && isElFinderHash(hash)) {
           // Don't call original pushState - prevent elFinder hash
-          // Restore our tab hash instead
+          // Restore our tab hash via originalReplaceState only (never setHash —
+          // setHash → replaceState re-enters this interceptor and can stack-overflow).
           isUpdatingHashProgrammatically = true;
+          let restoreHash = `#/${currentTab}`;
           if (currentTab === 'notifications') {
             const savedSubTab = sessionStorage.getItem('afm-notifications-subtab') || 'email';
-            const urlHash = `#/notifications/${savedSubTab}`;
-            const url = window.location.href.split('#')[0] + urlHash;
-            originalReplaceState.call(history, null, '', url);
+            restoreHash = `#/notifications/${savedSubTab}`;
           } else if (currentTab === 'extension') {
-            // Skip if hash was just set by handleSettings
             const hashJustSet = sessionStorage.getItem('afm-extension-hash-just-set');
             if (hashJustSet === 'true') {
-              // Allow the pushState to proceed - it's from handleSettings
               return originalPushState.apply(history, args);
             }
-            
             const savedIntegration = sessionStorage.getItem('afm-extension-integration');
-            if (savedIntegration) {
-              const urlHash = `#/extension/${savedIntegration}`;
-              const url = window.location.href.split('#')[0] + urlHash;
-              originalReplaceState.call(history, null, '', url);
-            } else {
-              setHash(currentTab);
-            }
-          } else {
-            setHash(currentTab);
+            restoreHash = savedIntegration ? `#/extension/${savedIntegration}` : '#/extension';
+          } else if (currentTab === 'settings') {
+            const savedSubTab = sessionStorage.getItem('afm-settings-subtab') || 'general-settings';
+            restoreHash = `#/settings/${savedSubTab}`;
           }
+          originalReplaceState.call(history, null, '', window.location.href.split('#')[0] + restoreHash);
           setTimeout(() => {
             isUpdatingHashProgrammatically = false;
           }, 10);
@@ -1361,7 +1445,7 @@ export function useHashNavigation() {
     
     // Override replaceState
     history.replaceState = function(...args) {
-      const currentTab = activeTabRef.current || sessionStorage.getItem('afm-active-tab');
+      const currentTab = getEffectiveTab(activeTabRef);
       
       // Check if elFinder is trying to change hash when we're on non-filemanager tab
       if (currentTab && currentTab !== 'filemanager' && VALID_TABS.includes(currentTab)) {
@@ -1377,33 +1461,24 @@ export function useHashNavigation() {
         
         // If elFinder hash detected, prevent it and restore our hash
         if (hash && isElFinderHash(hash)) {
-          // Don't call original replaceState - prevent elFinder hash
-          // Restore our tab hash instead
+          // Restore via originalReplaceState only — never call setHash here.
           isUpdatingHashProgrammatically = true;
+          let restoreHash = `#/${currentTab}`;
           if (currentTab === 'notifications') {
             const savedSubTab = sessionStorage.getItem('afm-notifications-subtab') || 'email';
-            const urlHash = `#/notifications/${savedSubTab}`;
-            const url = window.location.href.split('#')[0] + urlHash;
-            originalReplaceState.call(history, null, '', url);
+            restoreHash = `#/notifications/${savedSubTab}`;
           } else if (currentTab === 'extension') {
-            // Skip if hash was just set by handleSettings
             const hashJustSet = sessionStorage.getItem('afm-extension-hash-just-set');
             if (hashJustSet === 'true') {
-              // Allow the replaceState to proceed - it's from handleSettings
               return originalReplaceState.apply(history, args);
             }
-            
             const savedIntegration = sessionStorage.getItem('afm-extension-integration');
-            if (savedIntegration) {
-              const urlHash = `#/extension/${savedIntegration}`;
-              const url = window.location.href.split('#')[0] + urlHash;
-              originalReplaceState.call(history, null, '', url);
-            } else {
-              setHash(currentTab);
-            }
-          } else {
-            setHash(currentTab);
+            restoreHash = savedIntegration ? `#/extension/${savedIntegration}` : '#/extension';
+          } else if (currentTab === 'settings') {
+            const savedSubTab = sessionStorage.getItem('afm-settings-subtab') || 'general-settings';
+            restoreHash = `#/settings/${savedSubTab}`;
           }
+          originalReplaceState.call(history, null, '', window.location.href.split('#')[0] + restoreHash);
           setTimeout(() => {
             isUpdatingHashProgrammatically = false;
           }, 10);
@@ -1549,7 +1624,14 @@ export function useHashNavigation() {
       if (isUpdatingHashProgrammatically) return;
       
       const currentHash = getCurrentHash();
-      const currentTab = activeTabRef.current || sessionStorage.getItem('afm-active-tab');
+      const currentTab = getEffectiveTab(activeTabRef);
+
+      // User just chose File Manager — do not snap hash back to Integrations.
+      if (currentTab === 'filemanager' && (currentHash === 'filemanager' || sessionStorage.getItem('afm-force-filemanager') === 'true')) {
+        lastHash = currentHash;
+        consecutiveElFinderChecks = 0;
+        return;
+      }
       
       // CRITICAL: If hash has a valid tab (settings, logs, notifications, etc.), preserve it
       // Don't let elFinder override valid tabs on page reload
@@ -1678,11 +1760,22 @@ export function useHashNavigation() {
       tab = 'filemanager';
     }
     isUpdatingHashProgrammatically = true;
+    if (tab !== 'filemanager') {
+      sessionStorage.setItem('afm-active-tab', tab);
+      sessionStorage.setItem('afm-should-restore-tab', 'true');
+      sessionStorage.removeItem('afm-force-filemanager');
+    } else {
+      sessionStorage.setItem('afm-active-tab', 'filemanager');
+      sessionStorage.setItem('afm-force-filemanager', 'true');
+      clearExtensionRestoreFlags();
+      stripOauthQueryParams();
+    }
+    activeTabRef.current = tab;
     setHash(tab);
     setActiveTab(tab);
     setTimeout(() => {
       isUpdatingHashProgrammatically = false;
-    }, 0);
+    }, 50);
   };
 
   return [activeTab, changeTab];

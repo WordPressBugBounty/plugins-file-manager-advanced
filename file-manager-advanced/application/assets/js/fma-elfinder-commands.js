@@ -5,6 +5,78 @@
     $(document).ready(function () {
         if (typeof elFinder !== 'undefined' && elFinder.prototype && elFinder.prototype.commands) {
 
+            // AFM-1088: open folder in new window — keep admin `page=`, strip OAuth QS,
+            // pass target via afm_start (React rewrites #elf_ hashes). Do not edit library JS.
+            if (elFinder.prototype.commands.opennew && !elFinder.prototype.commands.opennew._afmOpennewPatched) {
+                var OrigOpennew = elFinder.prototype.commands.opennew;
+                elFinder.prototype.commands.opennew = function () {
+                    OrigOpennew.apply(this, arguments);
+                    var origExec = this.exec;
+                    this.exec = function (hashes) {
+                        var dfrd = $.Deferred();
+                        var files = this.files(hashes);
+                        var opts = this.options || {};
+                        var file, loc, url, win, params, q, dropKeys, k, i;
+
+                        if (!(files.length === 1 && (file = files[0]) && file.mime === 'directory')) {
+                            return dfrd.reject();
+                        }
+
+                        loc = window.location;
+                        url = opts.url ? opts.url : loc.pathname;
+
+                        try {
+                            params = new URLSearchParams(loc.search || '');
+                        } catch (err) {
+                            params = null;
+                        }
+
+                        if (params) {
+                            dropKeys = [
+                                'onedrive_connected', 'onedrive_disconnected', 'onedrive_error',
+                                'dropbox_connected', 'dropbox_disconnected', 'dropbox_error',
+                                'googledrive_connected', 'googledrive_disconnected', 'googledrive_error',
+                                'pcloud_connected', 'pcloud_disconnected', 'pcloud_error',
+                                'redirect_hash', 'redirect_to', 'error_msg', 'code', 'state', 'afm_start'
+                            ];
+                            for (i = 0; i < dropKeys.length; i++) {
+                                params.delete(dropKeys[i]);
+                            }
+                            k = params.get('action');
+                            if (k && String(k).indexOf('disconnect-') === 0) {
+                                params.delete('action');
+                            }
+                            q = params.toString();
+                            if (q) {
+                                url += (url.indexOf('?') >= 0 ? '&' : '?') + q;
+                            }
+                        } else if (opts.useOriginQuery) {
+                            if (!url.match(/\?/)) {
+                                url += loc.search;
+                            } else if (loc.search) {
+                                url += '&' + loc.search.substr(1);
+                            }
+                        }
+
+                        url += (url.indexOf('?') >= 0 ? '&' : '?') + 'afm_start=' + encodeURIComponent(file.hash);
+                        try {
+                            sessionStorage.setItem('afm-pending-elf-hash', file.hash);
+                        } catch (e) { /* ignore */ }
+                        url = url.replace(/#.*$/, '') + '#/filemanager';
+                        win = window.open(url, '_blank');
+                        setTimeout(function () {
+                            if (win) {
+                                win.focus();
+                            }
+                        }, 1000);
+                        return dfrd.resolve();
+                    };
+                    // Keep reference so linters/tools know origExec exists if needed later.
+                    this._afmOrigOpennewExec = origExec;
+                };
+                elFinder.prototype.commands.opennew._afmOpennewPatched = true;
+            }
+
             // AFM-989: paste.js blocks PHP via uploadMimeCheck (uploadDeny). Allow paste/copy
             // of existing PHP files; real uploads still go through the upload command checks.
             if (elFinder.prototype.commands.paste && !elFinder.prototype.commands.paste._afmPhpPastePatched) {
@@ -136,136 +208,74 @@
                     var fm = this.fm;
                     var sel = this.hashes(hashes);
                     var file = fm.file(sel[0]);
-                    var self = this;
+                    var dfrd = $.Deferred();
 
                     if (!file) {
-                        return $.Deferred().reject();
+                        return dfrd.reject();
                     }
 
-                    var input = $('<input type="file" />');
+                    // Hidden input must be in the DOM for some browsers to open the picker.
+                    var input = $('<input type="file" />').css({
+                        position: 'fixed',
+                        left: '-9999px',
+                        top: '0',
+                        opacity: 0
+                    }).appendTo('body');
 
                     input.on('change', function () {
-                        if (this.files && this.files.length) {
-                            var selectedFile = this.files[0];
-                            var formData = new FormData();
-                            formData.append('cmd', 'upload');
-                            formData.append('target', file.phash);
-                            formData.append('overwrite', '1');
-                            formData.append('hashes[' + file.name + ']', sel[0]);
-                            formData.append('mtime[]', selectedFile.lastModified ? Math.round(selectedFile.lastModified / 1000) : 0);
-                            formData.append('upload[]', selectedFile, file.name);
+                        var selectedFile = (this.files && this.files[0]) ? this.files[0] : null;
+                        input.remove();
 
-                            // Add custom data (nonce, action, etc. required by WordPress and the plugin)
-                            var customData = fm.customData || fm.options.customData || {};
-                            if (typeof customData === 'function') {
-                                customData = customData('upload', fm);
-                            }
-
-                            for (var key in customData) {
-                                if (customData.hasOwnProperty(key)) {
-                                    if (!formData.has(key)) { // Prevent overwriting existing formData keys like 'cmd' or 'target'
-                                        formData.append(key, customData[key]);
-                                    }
-                                }
-                            }
-
-                            var ajaxHeaders = $.extend({}, fm.customHeaders || {});
-
-                            // Use jQuery.ajax directly for upload to avoid elFinder request stripping FormData issues
-                            $.ajax({
-                                url: fm.options.url,
-                                type: 'POST',
-                                data: formData,
-                                processData: false,
-                                contentType: false,
-                                headers: ajaxHeaders,
-                                beforeSend: function () {
-                                    fm.notify({ type: 'upload', cnt: 1, hide: false });
-                                },
-                                success: function (data) {
-                                    // Always decrement the counter
-                                    fm.notify({ type: 'upload', cnt: -1, hide: true });
-
-                                    // Try to parse if it's a string
-                                    if (typeof data === 'string') {
-                                        try {
-                                            data = JSON.parse(data);
-                                        } catch (e) { }
-                                    }
-
-                                    if (data && data.error) {
-                                        fm.error(data.error);
-                                    } else {
-                                        fm.notify({
-                                            type: 'info',
-                                            msg: 'File replaced successfully!',
-                                            hide: 3000
-                                        });
-                                        // Refresh the UI to show the new file immediately
-                                        if (typeof fm.exec === 'function') {
-                                            fm.exec('reload');
-                                        }
-                                        if (typeof fm.sync === 'function') {
-                                            fm.sync();
-                                        }
-                                    }
-                                },
-                                error: function (xhr, status, error) {
-                                    fm.notify({ type: 'upload', cnt: -1, hide: true });
-                                    var response = null;
-                                    try {
-                                        response = JSON.parse(xhr.responseText);
-                                    } catch (e) { }
-
-                                    if (xhr.status === 403 && response && response.csrfReload && typeof fm.refreshCsrfToken === 'function') {
-                                        fm.refreshCsrfToken().done(function () {
-                                            $.ajax({
-                                                url: fm.options.url,
-                                                type: 'POST',
-                                                data: formData,
-                                                processData: false,
-                                                contentType: false,
-                                                headers: $.extend({}, fm.customHeaders || {}),
-                                                success: function (retryData) {
-                                                    fm.notify({ type: 'upload', cnt: -1, hide: true });
-                                                    if (typeof retryData === 'string') {
-                                                        try {
-                                                            retryData = JSON.parse(retryData);
-                                                        } catch (e) { }
-                                                    }
-                                                    if (retryData && retryData.error) {
-                                                        fm.error(retryData.error);
-                                                    } else {
-                                                        fm.notify({ type: 'info', msg: 'File replaced successfully!', hide: 3000 });
-                                                        if (typeof fm.exec === 'function') {
-                                                            fm.exec('reload');
-                                                        }
-                                                        if (typeof fm.sync === 'function') {
-                                                            fm.sync();
-                                                        }
-                                                    }
-                                                },
-                                                error: function () {
-                                                    fm.notify({ type: 'error', msg: 'Failed to replace file.', hide: 3000 });
-                                                }
-                                            });
-                                        });
-                                        return;
-                                    }
-
-                                    console.error('FMA Replace Error:', error, xhr.responseText);
-                                    fm.notify({
-                                        type: 'error',
-                                        msg: 'Failed to replace file. Error: ' + error,
-                                        hide: 3000
-                                    });
-                                }
-                            });
+                        if (!selectedFile) {
+                            return dfrd.reject();
                         }
+
+                        // Prefer stock transport: type 'files' is required or checkFile
+                        // treats data.files[0] as a URL string → "No files found for upload."
+                        // renames:[] skips checkExists so our hashes map is not overwritten.
+                        // hashes[fileHash]=name matches what PHP array_flip expects.
+                        var uploadFile = selectedFile;
+                        try {
+                            uploadFile = new File([selectedFile], file.name, {
+                                type: selectedFile.type || file.mime || '',
+                                lastModified: selectedFile.lastModified
+                            });
+                        } catch (e) {
+                            uploadFile = selectedFile;
+                        }
+
+                        var hashesMap = {};
+                        hashesMap[sel[0]] = uploadFile.name;
+
+                        fm.upload({
+                            files: [uploadFile],
+                            type: 'files',
+                            target: file.phash,
+                            hashes: hashesMap,
+                            renames: []
+                        }).done(function () {
+                            fm.notify({
+                                type: 'info',
+                                msg: 'File replaced successfully!',
+                                hide: 3000
+                            });
+                            dfrd.resolve();
+                        }).fail(function (error) {
+                            if (error) {
+                                fm.error(error);
+                            } else {
+                                fm.notify({
+                                    type: 'error',
+                                    msg: 'Failed to replace file.',
+                                    hide: 3000
+                                });
+                            }
+                            dfrd.reject(error);
+                        });
                     });
 
-                    input.click();
-                    return $.Deferred().resolve();
+                    input.trigger('click');
+                    return dfrd;
                 };
             };
 

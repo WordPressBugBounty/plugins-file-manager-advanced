@@ -18,7 +18,7 @@ module.exports = {
           options: {
             presets: [
               require.resolve('@babel/preset-env'),
-              [require.resolve('@babel/preset-react'), { runtime: 'automatic' }]
+              [require.resolve('@babel/preset-react'), { runtime: 'automatic' }],
             ],
           },
         },
@@ -29,29 +29,38 @@ module.exports = {
       },
     ],
   },
-  externals: {
-    // WordPress dependencies - use WP's versions
-    'wp-element': 'wp.element',
-    'wp-components': 'wp.components',
-    'wp-api-fetch': 'wp.apiFetch',
-    jquery: 'jQuery',
-    // React will be bundled (not externalized) since WordPress doesn't provide it
-  },
+  externals: [
+    function externalizeReact({ request }, callback) {
+      if (request === 'react/jsx-runtime') {
+        return callback(null, 'ReactJSXRuntime');
+      }
+      if (request === 'react') {
+        return callback(null, 'React');
+      }
+      if (request === 'react-dom/client') {
+        return callback(null, ['ReactDOM', 'createRoot']);
+      }
+      if (request === 'react-dom') {
+        return callback(null, 'ReactDOM');
+      }
+      return callback();
+    },
+    {
+      '@wordpress/components': ['wp', 'components'],
+      'wp-components': ['wp', 'components'],
+      '@wordpress/api-fetch': ['wp', 'apiFetch'],
+      'wp-api-fetch': ['wp', 'apiFetch'],
+      '@wordpress/i18n': ['wp', 'i18n'],
+      'wp-i18n': ['wp', 'i18n'],
+      jquery: 'jQuery',
+    },
+  ],
   resolve: {
-    modules: [
-      'node_modules',
-      path.resolve(__dirname, 'node_modules'),
-      '/home/muneeb-jalal/Downloads/local-sites-backup/afm-ai/app/public/wp-content/plugins/file-manager-advanced/application/assets/node_modules'
-    ],
+    modules: ['node_modules', path.resolve(__dirname, 'node_modules')],
     extensions: ['.js', '.jsx'],
   },
   resolveLoader: {
-    modules: [
-      'node_modules',
-      path.resolve(__dirname, 'node_modules'),
-      '/home/muneeb-jalal/Downloads/local-sites-backup/afm-ai/app/public/wp-content/plugins/file-manager-advanced/application/assets/node_modules'
-    ],
+    modules: ['node_modules', path.resolve(__dirname, 'node_modules')],
   },
   devtool: 'source-map',
 };
-

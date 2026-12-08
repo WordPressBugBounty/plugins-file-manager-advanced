@@ -1,0 +1,16 @@
+enshrined/svg-sanitize 1.1.1
+Source tag: https://github.com/darylldoyle/svg-sanitizer/releases/tag/1.1.1
+Upstream commit (tag 1.1.1): see GitHub tag object for 1.1.1
+Upstream license: application/svg-sanitizer/LICENSE (verbatim GPLv2 from tag 1.1.1)
+Runtime: application/svg-sanitizer/src/ only (loaded via fma_register_svg_sanitizer_autoloader in fma-scoped-autoloaders.php)
+Dev/phpunit tree and svg-scanner CLI removed from this plugin copy.
+Local patches: none beyond packaging trim.
+
+Portable tree digest (reproduce from this plugin's application/svg-sanitizer directory):
+  cd application/svg-sanitizer
+  find src -type f -name '*.php' -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum
+Recorded digest: bb40b6681cdb6ed9cb06764fef8aa8403f9f2cb3551fb15c973982d9050ced7f
+
+Notes:
+- LC_ALL=C is required; locale-aware sort reorders paths (e.g. src/data before src/ElementReference) and changes the digest.
+- If the recorded digest does not match on a clean extraction with the command above, treat packaging as suspect and re-verify against the upstream 1.1.1 tag before release.

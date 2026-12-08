@@ -567,6 +567,12 @@
 		if (!volUrl || String(volUrl).indexOf('admin-ajax.php') !== -1) {
 			return true;
 		}
+		if (window.afm_object && window.afm_object.public_url_wordpress_alias) {
+			return false;
+		}
+		if (window.afm_object && window.afm_object.public_files_stream_via_connector) {
+			return true;
+		}
 		try {
 			var probe = String(volUrl).replace(/\/?$/, '/') + 'wp-content/x';
 			return isMisalignedPublicFileUrl(probe) || isMisalignedPublicFileUrl(volUrl);
@@ -664,6 +670,17 @@
 		);
 	}
 
+	function isStreamableMediaFile(file) {
+		if (!file || !file.mime) {
+			return false;
+		}
+		var mime = String(file.mime);
+		// AFM-1045: PDF previews need the same ajax/stream path as video/audio when
+		// Web Root URL/path differ — native <object data="…"> against a mismatched
+		// public URL 404s while images already recovered via other URL fixups.
+		return /^(?:video|audio)\//i.test(mime) || mime.toLowerCase() === 'application/pdf';
+	}
+
 	function isServerExecutedElfinderFile(file) {
 		if (!file || file.mime === 'directory') {
 			return false;
@@ -682,6 +699,20 @@
 	function shouldProxyElfinderFileUrl(fm, file, candidateUrl) {
 		if (!file || file.mime === 'directory') {
 			return false;
+		}
+		if (
+			window.afm_object &&
+			window.afm_object.public_url_wordpress_alias &&
+			isStreamableMediaFile(file)
+		) {
+			var hashBuiltMedia = buildLocalFileUrlFromHash(fm, file);
+			if (
+				hashBuiltMedia &&
+				!isMisalignedPublicFileUrl(hashBuiltMedia) &&
+				!isTruncatedPublicAliasFileUrl(fm, file, candidateUrl || file.url || '')
+			) {
+				return false;
+			}
 		}
 		if (isCrossOriginAbsoluteUrl(candidateUrl)) {
 			return true;
@@ -712,6 +743,180 @@
 	 * @param {object} file
 	 * @return {string}
 	 */
+	function publicAliasUrlPrefersBasenameOnly() {
+		return !!(
+			window.afm_object &&
+			(window.afm_object.public_url_wordpress_alias ||
+				window.afm_object.public_url_alias_uploads_relative)
+		);
+	}
+
+	function trimPublicAliasPathPartNames(partNames) {
+		if (
+			!partNames ||
+			!partNames.length ||
+			!window.afm_object ||
+			(
+				!window.afm_object.public_url_alias_uploads_relative &&
+				!window.afm_object.public_files_url_prefix &&
+				!window.afm_object.public_files_require_auth_urls
+			)
+		) {
+			return partNames;
+		}
+		var uploadsIdx = partNames.indexOf('uploads');
+		if (uploadsIdx >= 0) {
+			partNames = partNames.slice(uploadsIdx + 1);
+		} else {
+			var wpContentIdx = partNames.indexOf('wp-content');
+			if (wpContentIdx >= 0) {
+				partNames = partNames.slice(wpContentIdx + 1);
+				if (partNames.length && partNames[0] === 'uploads') {
+					partNames = partNames.slice(1);
+				}
+			}
+		}
+		if (publicAliasUrlPrefersBasenameOnly() && partNames.length) {
+			return [partNames[partNames.length - 1]];
+		}
+		return partNames;
+	}
+
+	function shouldUseServerFileUrlOnly() {
+		return !!(
+			window.afm_object &&
+			(window.afm_object.public_files_require_auth_urls ||
+				window.afm_object.public_url_wordpress_alias ||
+				window.afm_object.public_files_url_prefix)
+		);
+	}
+
+	function preferServerPublicFileUrl(file) {
+		if (!file || !file.url || file.url === '1' || isMisalignedPublicFileUrl(file.url)) {
+			return '';
+		}
+		if (file.url.indexOf('fma_public_file_stream') !== -1) {
+			return file.url;
+		}
+		if (publicAliasUrlHasRedundantWpContent(file.url)) {
+			return '';
+		}
+		if (shouldUseServerFileUrlOnly()) {
+			if (
+				window.afm_object.public_url_alias_uploads_relative ||
+				window.afm_object.public_files_url_prefix
+			) {
+				return normalizePublicAliasUploadsRelativeUrl(file.url);
+			}
+			return file.url;
+		}
+		if (window.afm_object && window.afm_object.public_url_alias_uploads_relative) {
+			var normalized = normalizePublicAliasUploadsRelativeUrl(file.url);
+			if (!publicAliasUrlHasRedundantWpContent(normalized)) {
+				return normalized;
+			}
+		}
+		return '';
+	}
+
+	function buildPublicAliasRelativePathFromHash(fm, file) {
+		if (!fm || !file || file.mime === 'directory') {
+			return '';
+		}
+		var parts = trimPublicAliasPathPartNames(
+			$.map(fm.path2array(file.hash), function (n) {
+				return n;
+			}).slice(1)
+		);
+		if (!parts.length) {
+			return '';
+		}
+		return $.map(parts, function (n) {
+			return encodeURIComponent(n);
+		}).join('/');
+	}
+
+	/**
+	 * Path-bound signed stream key (server minted; cached per relative path).
+	 *
+	 * @param {string} relative Encoded relative path for fma_public_file_stream.
+	 * @return {string}
+	 */
+	function fmaMintPublicAliasStreamKey(relative) {
+		if (!relative) {
+			return '';
+		}
+		var afm = window.afm_object || {};
+		var cache = window._afmStreamKeyCache || (window._afmStreamKeyCache = {});
+		var cached = cache[relative];
+		if (cached && cached.key && cached.expires > Date.now()) {
+			return cached.key;
+		}
+		if (!afm.ajaxurl || !afm.nonce) {
+			return '';
+		}
+		var key = '';
+		$.ajax({
+			url: afm.ajaxurl,
+			type: 'POST',
+			async: false,
+			dataType: 'json',
+			data: {
+				action: 'fma_mint_public_alias_stream_key',
+				nonce: afm.nonce,
+				path: relative,
+			},
+			success: function (response) {
+				if (response && response.success && response.data && response.data.key) {
+					key = response.data.key;
+					cache[relative] = {
+						key: key,
+						expires: Date.now() + 50 * 60 * 1000,
+					};
+				}
+			},
+		});
+		return key;
+	}
+
+	/**
+	 * Same-origin admin-ajax stream for video/audio (avoids /files/ 302 on TasteWP etc.).
+	 *
+	 * @param {object} fm
+	 * @param {object} file
+	 * @return {string}
+	 */
+	function buildPublicAliasAjaxStreamUrl(fm, file) {
+		if (!fm || !file || file.mime === 'directory') {
+			return '';
+		}
+		if (isServerExecutedElfinderFile(file) || localVolumeNeedsConnectorProxy(fm, file)) {
+			return '';
+		}
+		var afm = window.afm_object || {};
+		var ajaxUrl = afm.ajaxurl || fm.options.url;
+		if (!ajaxUrl || ajaxUrl.indexOf('admin-ajax.php') === -1) {
+			return '';
+		}
+		var relative = buildPublicAliasRelativePathFromHash(fm, file);
+		if (!relative) {
+			return '';
+		}
+		var streamKey = '';
+		if (afm.public_url_wordpress_alias || afm.public_files_url_prefix) {
+			streamKey = fmaMintPublicAliasStreamKey(relative);
+		}
+		var params = {
+			action: 'fma_public_file_stream',
+			path: relative,
+			_t: file.ts || Math.floor(Date.now() / 1000),
+		};
+		if (streamKey) {
+			params.fma_key = streamKey;
+		}
+		return ajaxUrl + (ajaxUrl.indexOf('?') === -1 ? '?' : '&') + $.param(params);
+	}
+
 	function buildLocalFileUrlFromHash(fm, file) {
 		if (!fm || !file || file.mime === 'directory') {
 			return '';
@@ -728,9 +933,13 @@
 		if (!volUrl || volUrl.indexOf('admin-ajax.php') !== -1) {
 			return '';
 		}
-		var parts = $.map(fm.path2array(file.hash), function (n) {
-			return encodeURIComponent(n);
+		var rawParts = $.map(fm.path2array(file.hash), function (n) {
+			return n;
 		}).slice(1);
+		rawParts = trimPublicAliasPathPartNames(rawParts);
+		var parts = $.map(rawParts, function (n) {
+			return encodeURIComponent(n);
+		});
 		if (!parts.length) {
 			return '';
 		}
@@ -741,6 +950,111 @@
 		return built;
 	}
 
+	/**
+	 * With Web Root URL alias (/files/), elFinder can cache a URL that omits subfolders.
+	 *
+	 * @param {object} fm
+	 * @param {object} file
+	 * @param {string} candidateUrl
+	 * @return {boolean}
+	 */
+	function isTruncatedPublicAliasFileUrl(fm, file, candidateUrl) {
+		if (!fm || !file || !candidateUrl) {
+			return false;
+		}
+		if (!window.afm_object || !window.afm_object.public_url_wordpress_alias) {
+			return false;
+		}
+		var built = buildLocalFileUrlFromHash(fm, file);
+		if (!built) {
+			return false;
+		}
+		try {
+			var builtPath = new URL(built, window.location.origin).pathname;
+			var candPath = new URL(candidateUrl, window.location.origin).pathname;
+			if (builtPath === candPath) {
+				return false;
+			}
+			var builtSegs = builtPath.split('/').filter(Boolean);
+			var candSegs = candPath.split('/').filter(Boolean);
+			if (builtSegs.length <= candSegs.length) {
+				return false;
+			}
+			var builtName = decodeURIComponent(builtSegs[builtSegs.length - 1] || '');
+			var candName = decodeURIComponent(candSegs[candSegs.length - 1] || '');
+			return builtName === candName;
+		} catch (ignoreTruncatedAlias) {
+			return false;
+		}
+	}
+
+	function applyResolvedLocalFileUrl(fm, file) {
+		if (!fm || !file || file.mime === 'directory') {
+			return;
+		}
+		if (isServerExecutedElfinderFile(file) || localVolumeNeedsConnectorProxy(fm, file)) {
+			return;
+		}
+		var resolved = resolveElfinderFileCandidateUrl(fm, file);
+		if (!resolved) {
+			return;
+		}
+		if (
+			file.url !== resolved ||
+			!file.url ||
+			file.url === '1' ||
+			isMisalignedPublicFileUrl(file.url) ||
+			isTruncatedPublicAliasFileUrl(fm, file, file.url) ||
+			publicAliasUrlHasRedundantWpContent(file.url)
+		) {
+			file.url = resolved;
+		}
+	}
+
+	function coerceElfinderOpenFileUrl(fm, file, url, download) {
+		if (
+			url &&
+			url !== '1' &&
+			!isConnectorAjaxUrl(url) &&
+			url.indexOf('fma_public_file_stream') === -1 &&
+			!isMisalignedPublicFileUrl(url) &&
+			!isTruncatedPublicAliasFileUrl(fm, file, url) &&
+			!publicAliasUrlHasRedundantWpContent(url) &&
+			!(
+				window.afm_object &&
+				window.afm_object.public_url_wordpress_alias &&
+				isStreamableMediaFile(file)
+			)
+		) {
+			return finalizeElfinderPublicFileUrl(url, file);
+		}
+		var resolved = resolveElfinderFileCandidateUrl(fm, file);
+		if (resolved && !shouldProxyElfinderFileUrl(fm, file, resolved)) {
+			return finalizeElfinderPublicFileUrl(resolved, file);
+		}
+		if (url && url !== '1') {
+			return isConnectorAjaxUrl(url) ? url : finalizeElfinderPublicFileUrl(url, file);
+		}
+		return buildElfinderConnectorFileUrl(fm, file, { download: !!download });
+	}
+
+	function urlUsesConfiguredPublicFilesPrefix(url) {
+		if (!url || !window.afm_object) {
+			return false;
+		}
+		var prefix = window.afm_object.public_files_url_prefix;
+		if (!prefix || typeof prefix !== 'string') {
+			return false;
+		}
+		try {
+			var path = new URL(url, window.location.origin).pathname || '';
+			prefix = prefix.replace(/\/$/, '');
+			return path === prefix || path.indexOf(prefix + '/') === 0;
+		} catch (ignorePrefix) {
+			return false;
+		}
+	}
+
 	function appendElfinderFileCacheBust(url, file) {
 		if (!url) {
 			return url;
@@ -749,8 +1063,86 @@
 		return url + (url.indexOf('?') === -1 ? '?' : '&') + '_t=' + ts;
 	}
 
+	function publicAliasUrlHasRedundantWpContent(url) {
+		if (!url || !window.afm_object) {
+			return false;
+		}
+		if (
+			!window.afm_object.public_url_alias_uploads_relative &&
+			!window.afm_object.public_files_require_auth_urls &&
+			!window.afm_object.public_files_url_prefix
+		) {
+			return false;
+		}
+		try {
+			return (new URL(url, window.location.origin).pathname || '').indexOf('/wp-content/') !== -1;
+		} catch (ignoreRedundantWp) {
+			return url.indexOf('/wp-content/') !== -1;
+		}
+	}
+
+	function normalizePublicAliasUploadsRelativeUrl(url) {
+		if (!url || !window.afm_object) {
+			return url;
+		}
+		if (
+			!window.afm_object.public_url_alias_uploads_relative &&
+			!window.afm_object.public_files_url_prefix
+		) {
+			return url;
+		}
+		try {
+			var parsed = new URL(url, window.location.origin);
+			var path = parsed.pathname || '';
+			if (path.indexOf('/wp-content/uploads/') !== -1) {
+				path = path.replace('/wp-content/uploads/', '/');
+			} else if (path.indexOf('/wp-content/') !== -1) {
+				path = path.replace('/wp-content/', '/');
+			}
+			if (publicAliasUrlPrefersBasenameOnly()) {
+				var prefix = window.afm_object.public_files_url_prefix;
+				if (prefix && typeof prefix === 'string') {
+					prefix = prefix.replace(/\/$/, '');
+					if (path === prefix || path.indexOf(prefix + '/') === 0) {
+						var aliasTail = path.slice(prefix.length).replace(/^\//, '');
+						var aliasSegs = aliasTail.split('/').filter(Boolean);
+						if (aliasSegs.length > 1) {
+							path = prefix + '/' + aliasSegs[aliasSegs.length - 1];
+						}
+					}
+				}
+			} else if (path === parsed.pathname) {
+				return url;
+			}
+			path = path.replace(/\/{2,}/g, '/');
+			parsed.pathname = path;
+			return parsed.toString();
+		} catch (ignoreAliasNormalize) {
+			return url;
+		}
+	}
+
+	function finalizeElfinderPublicFileUrl(url, file) {
+		if (!url || isConnectorAjaxUrl(url)) {
+			return url;
+		}
+		url = normalizePublicAliasUploadsRelativeUrl(url);
+		return appendElfinderFileCacheBust(url, file);
+	}
+
 	function resolveElfinderFileCandidateUrl(fm, file) {
 		if (isServerExecutedElfinderFile(file) || localVolumeNeedsConnectorProxy(fm, file)) {
+			return '';
+		}
+		var fromServer = preferServerPublicFileUrl(file);
+		if (fromServer) {
+			return fromServer;
+		}
+		if (shouldUseServerFileUrlOnly()) {
+			var ajaxUrl = buildPublicAliasAjaxStreamUrl(fm, file);
+			if (ajaxUrl) {
+				return ajaxUrl;
+			}
 			return '';
 		}
 		var built = buildLocalFileUrlFromHash(fm, file);
@@ -764,9 +1156,13 @@
 		if (!volUrl || volUrl.indexOf('admin-ajax.php') !== -1 || isMisalignedPublicFileUrl(volUrl + 'wp-content/x')) {
 			return '';
 		}
-		var parts = $.map(fm.path2array(file.hash), function (n) {
-			return encodeURIComponent(n);
+		var rawParts = $.map(fm.path2array(file.hash), function (n) {
+			return n;
 		}).slice(1);
+		rawParts = trimPublicAliasPathPartNames(rawParts);
+		var parts = $.map(rawParts, function (n) {
+			return encodeURIComponent(n);
+		});
 		if (!parts.length) {
 			return '';
 		}
@@ -829,6 +1225,14 @@
 				cached.url = rebuilt;
 				if (item && typeof item === 'object') {
 					item.url = rebuilt;
+				}
+				return;
+			}
+			var rebuiltLocal = buildLocalFileUrlFromHash(fm, cached);
+			if (rebuiltLocal) {
+				cached.url = rebuiltLocal;
+				if (item && typeof item === 'object') {
+					item.url = rebuiltLocal;
 				}
 				return;
 			}
@@ -976,6 +1380,33 @@
 		);
 	}
 
+	/**
+	 * elFinder waits for an elfdl{reqid} cookie to dismiss "Downloading files".
+	 * Stock cookie path is urlencoded (broken on WP admin), and AFM stream/zipdl
+	 * URLs used to omit the cookie entirely — popup stayed stuck after download.
+	 * PHP now sets a readable cookie; this is a short safety close if it still misses.
+	 */
+	function bindDownloadNotifyDismissSafety(fm) {
+		if (!fm || fm._fmaDownloadNotifySafetyBound) {
+			return;
+		}
+		fm._fmaDownloadNotifySafetyBound = true;
+		fm.bind('download', function () {
+			var delay = Math.max(2000, (fm.notifyDelay || 500) + 1500);
+			setTimeout(function () {
+				try {
+					if (
+						fm.ui &&
+						fm.ui.notify &&
+						fm.ui.notify.children('.elfinder-notify-download').length
+					) {
+						fm.notify({ type: 'download', cnt: -1 });
+					}
+				} catch (err) {}
+			}, delay);
+		});
+	}
+
 	function bindElfinderIntegrationFileUrls(fm) {
 		if (!fm || fm._fmaIntegrationFileUrlPatched) {
 			return;
@@ -983,6 +1414,7 @@
 		fm._fmaIntegrationFileUrlPatched = true;
 
 		bindZipdlGetDownloadInterceptor();
+		bindDownloadNotifyDismissSafety(fm);
 
 		fm.bind('upload', function (e, data) {
 			refreshUploadedFileUrls(fm, data);
@@ -1001,10 +1433,13 @@
 			if (
 				file.url &&
 				file.url !== '1' &&
-				(localVolumeNeedsConnectorProxy(fm, file) || isMisalignedPublicFileUrl(file.url))
+				(localVolumeNeedsConnectorProxy(fm, file) ||
+					isMisalignedPublicFileUrl(file.url) ||
+					isTruncatedPublicAliasFileUrl(fm, file, file.url))
 			) {
 				file.url = '1';
 			}
+			applyResolvedLocalFileUrl(fm, file);
 		};
 
 		fm.bind('open upload add change', function (e) {
@@ -1048,6 +1483,31 @@
 				return opened;
 			}
 
+			applyResolvedLocalFileUrl(fm, file);
+
+			if (download !== true && isStreamableMediaFile(file)) {
+				var ajaxMediaStream = buildPublicAliasAjaxStreamUrl(fm, file);
+				if (ajaxMediaStream) {
+					if (typeof callback === 'function') {
+						callback(ajaxMediaStream);
+						return;
+					}
+					return ajaxMediaStream;
+				}
+			}
+
+			if (download !== true || isStreamableMediaFile(file)) {
+				var directPublic = resolveElfinderFileCandidateUrl(fm, file);
+				if (directPublic && !shouldProxyElfinderFileUrl(fm, file, directPublic)) {
+					var deliveredPublic = finalizeElfinderPublicFileUrl(directPublic, file);
+					if (typeof callback === 'function') {
+						callback(deliveredPublic);
+						return;
+					}
+					return deliveredPublic;
+				}
+			}
+
 					// AFM-906: stream through connector only when public URL is unusable (AFM-966).
 					if (shouldProxyElfinderFileUrl(fm, file, file.url || '')) {
 				if (download === true && typeof callback === 'function') {
@@ -1083,33 +1543,22 @@
 				}
 
 				return originalOpenUrl.call(this, hash, download, function (url) {
-					if (!url) {
-						callback(url);
-						return;
-					}
 					if (isConnectorAjaxUrl(url) || isMisalignedPublicFileUrl(url) || isServerExecutedElfinderFile(file)) {
 						handleConnectorDownload(fm, file, callback);
 						return;
 					}
-					callback(url);
+					callback(coerceElfinderOpenFileUrl(fm, file, url, download));
 				}, requestOpts);
 			}
 
 			if (typeof callback === 'function') {
 				return originalOpenUrl.call(this, hash, download, function (url) {
-					if (file && url && isMisalignedPublicFileUrl(url)) {
-						callback(buildElfinderConnectorFileUrl(fm, file, { download: !!download }));
-						return;
-					}
-					callback(url);
+					callback(coerceElfinderOpenFileUrl(fm, file, url, download));
 				}, requestOpts);
 			}
 
 			var syncResult = originalOpenUrl.apply(this, arguments);
-			if (file && syncResult && isMisalignedPublicFileUrl(syncResult)) {
-				return buildElfinderConnectorFileUrl(fm, file, { download: !!download });
-			}
-			return syncResult;
+			return coerceElfinderOpenFileUrl(fm, file, syncResult, download);
 		};
 
 		var originalUrl = fm.url.bind(fm);
@@ -1131,6 +1580,24 @@
 					}
 					return streamUrl;
 				}
+				applyResolvedLocalFileUrl(fm, file);
+				if (isStreamableMediaFile(file)) {
+					var ajaxMediaUrl = buildPublicAliasAjaxStreamUrl(fm, file);
+					if (ajaxMediaUrl) {
+						if (async) {
+							return $.Deferred().resolve(ajaxMediaUrl).promise();
+						}
+						return ajaxMediaUrl;
+					}
+				}
+				var localUrl = resolveElfinderFileCandidateUrl(fm, file);
+				if (localUrl && !shouldProxyElfinderFileUrl(fm, file, localUrl)) {
+					var finalizedLocal = finalizeElfinderPublicFileUrl(localUrl, file);
+					if (async) {
+						return $.Deferred().resolve(finalizedLocal).promise();
+					}
+					return finalizedLocal;
+				}
 			}
 
 			if (file && shouldProxyElfinderFileUrl(fm, file, file.url || '')) {
@@ -1144,16 +1611,35 @@
 			var result = originalUrl(hash, opts);
 			if (async && result && typeof result.then === 'function') {
 				return result.then(function (resolvedUrl) {
-					if (file && (isCrossOriginAbsoluteUrl(resolvedUrl) || isMisalignedPublicFileUrl(resolvedUrl))) {
+					if (
+						file &&
+						(isCrossOriginAbsoluteUrl(resolvedUrl) ||
+							isMisalignedPublicFileUrl(resolvedUrl) ||
+							isTruncatedPublicAliasFileUrl(fm, file, resolvedUrl))
+					) {
+						var fixedAsync = resolveElfinderFileCandidateUrl(fm, file);
+						if (fixedAsync && !shouldProxyElfinderFileUrl(fm, file, fixedAsync)) {
+							return finalizeElfinderPublicFileUrl(fixedAsync, file);
+						}
 						return buildElfinderConnectorFileUrl(fm, file, { download: !!opts.download });
 					}
-					return resolvedUrl;
+					return finalizeElfinderPublicFileUrl(resolvedUrl, file);
 				});
 			}
-			if (!async && file && (isCrossOriginAbsoluteUrl(result) || isMisalignedPublicFileUrl(result))) {
+			if (
+				!async &&
+				file &&
+				(isCrossOriginAbsoluteUrl(result) ||
+					isMisalignedPublicFileUrl(result) ||
+					isTruncatedPublicAliasFileUrl(fm, file, result))
+			) {
+				var fixedSyncUrl = resolveElfinderFileCandidateUrl(fm, file);
+				if (fixedSyncUrl && !shouldProxyElfinderFileUrl(fm, file, fixedSyncUrl)) {
+					return finalizeElfinderPublicFileUrl(fixedSyncUrl, file);
+				}
 				return buildElfinderConnectorFileUrl(fm, file, { download: !!opts.download });
 			}
-			return result;
+			return finalizeElfinderPublicFileUrl(result, file);
 		};
 	}
 
@@ -1234,6 +1720,16 @@
 			// Not initialized yet.
 		}
 	};
+
+	function fmaGetCodeMirror() {
+		if (window.wp && window.wp.CodeMirror) {
+			return window.wp.CodeMirror;
+		}
+		if (window.CodeMirror) {
+			return window.CodeMirror;
+		}
+		return null;
+	}
 
 	function resolveCodeMirrorMode(mime, filename) {
 		var mimeMap = {
@@ -2164,6 +2660,168 @@
 		].join('');
 	}
 
+	function getEditorEncodingFromDialog($dialog) {
+		if (!$dialog || !$dialog.length) {
+			return '';
+		}
+		var $sel = $dialog.find('.ui-dialog-buttonpane .elfinder-edit-extras select.ui-corner-all').first();
+		if ($sel.length) {
+			return String($sel.val() || '');
+		}
+		return String($dialog.data('fma-edit-encoding') || '');
+	}
+
+	function setEditorEncodingOnDialog($dialog, encoding) {
+		if (!$dialog || !$dialog.length || !encoding) {
+			return;
+		}
+		$dialog.data('fma-edit-encoding', encoding);
+		var $sel = $dialog.find('.ui-dialog-buttonpane .elfinder-edit-extras select.ui-corner-all').first();
+		if ($sel.length) {
+			$sel.find('option').each(function () {
+				if ($(this).val() === encoding) {
+					$sel.val(encoding);
+					return false;
+				}
+			});
+		}
+	}
+
+	function buildEditorPutData($dialog, hash, content) {
+		var data = { cmd: 'put', target: hash, content: content };
+		var encoding = getEditorEncodingFromDialog($dialog);
+		if (encoding) {
+			data.encoding = encoding;
+		}
+		return data;
+	}
+
+	function requestEditorFileContent(fm, file, conv) {
+		var dfd = $.Deferred();
+		var reqData = { cmd: 'get', target: file.hash, _t: file.ts };
+		if (conv) {
+			reqData.conv = conv;
+		}
+		fm.request({
+			data: reqData,
+			options: { type: 'get', cache: true },
+			notify: { type: 'file', cnt: 1 },
+			preventDefault: true,
+		})
+			.done(function (data) {
+				if (data && data.doconv) {
+					dfd.reject(data);
+					return;
+				}
+				dfd.resolve({
+					content: decodeEditorContent(fm, file, data),
+					encoding: data && data.encoding ? data.encoding : '',
+				});
+			})
+			.fail(function (error) {
+				dfd.reject(error);
+			});
+		return dfd.promise();
+	}
+
+	function confirmEditorEncodingAndLoad(fm, $dialog, file, doconv, onLoaded) {
+		var editCmd = fm.getCommand('edit');
+		if (!editCmd || typeof editCmd.getEncSelect !== 'function') {
+			fm.error('errConvUTF8');
+			return;
+		}
+		var selEncoding;
+		fm.confirm({
+			title: editCmd.title || fm.i18n('edit'),
+			text: doconv === 'unknown' ? 'confirmNonUTF8' : 'confirmConvUTF8',
+			accept: {
+				label: 'btnConv',
+				callback: function () {
+					var conv = selEncoding ? selEncoding.val() : '';
+					requestEditorFileContent(fm, file, conv)
+						.done(function (payload) {
+							if (onLoaded) {
+								onLoaded(payload);
+							}
+						})
+						.fail(function (err) {
+							if (err && err.doconv) {
+								fm.error('errConvUTF8');
+								return;
+							}
+							err && fm.error(err);
+						});
+				},
+			},
+			cancel: {
+				label: 'btnCancel',
+				callback: function () {},
+			},
+			optionsCallback: function (options) {
+				options.create = function () {
+					var head = { value: doconv };
+					if (doconv === 'unknown') {
+						head.caption = '-';
+					}
+					selEncoding = editCmd.getEncSelect([head]);
+					$(this)
+						.next()
+						.find('.ui-dialog-buttonset')
+						.prepend(
+							$('<div class="elfinder-dialog-confirm-encoding"></div>').append(
+								$('<label>' + fm.i18n('encoding') + ' </label>').append(selEncoding)
+							)
+						);
+				};
+			},
+		});
+	}
+
+	function applyEditorLoadedContent($dialog, fm, file, editor, $ta, ctx, payload) {
+		var content = payload.content;
+
+		editor.setValue(content);
+		editor.setOption('mode', resolveCodeMirrorMode(file.mime, file.name));
+		editor.fma_file_info = {
+			filename: file.name,
+			mime: file.mime,
+			hash: file.hash,
+		};
+
+		$dialog.data('fma-edit-hash', file.hash);
+		$ta.data('hash', file.hash);
+		setEditorSavedBaseline($dialog, content);
+
+		if (payload.encoding) {
+			setEditorEncodingOnDialog($dialog, payload.encoding);
+			file.encoding = payload.encoding;
+			fm.cache(file, 'change');
+		}
+
+		if (ctx) {
+			ctx.file = file;
+		}
+
+		setEditorDialogTitle($dialog, file.name);
+
+		if (typeof window.clearErrorHighlights === 'function') {
+			window.clearErrorHighlights(editor);
+		}
+
+		renderVscodeExplorer($dialog, fm);
+		editor.focus();
+		editor.refresh();
+		scheduleLegacyCodePilotSync({ delay: 80 });
+
+		$(document).trigger('afmp:editor-file-changed', [{ name: file.name, hash: file.hash }]);
+
+		var $content = $ta.closest('.ui-dialog-content');
+		var $editorWrap = $content.find('.fma-maximized-editor');
+		if ($editorWrap.length) {
+			syncCodeMirrorEditorSize(editor, $ta);
+		}
+	}
+
 	function decodeEditorContent(fm, file, data) {
 		var content = data && data.content != null ? data.content : '';
 		if (!fm.mimeIsText(file.mime) || typeof content !== 'string') {
@@ -2429,7 +3087,7 @@
 			}
 			fm.request({
 				options: { type: 'post' },
-				data: { cmd: 'put', target: hash, content: code },
+				data: buildEditorPutData($dialog, hash, code),
 				notify: { type: 'save', cnt: 1 },
 				syncOnFail: true,
 				preventFail: true,
@@ -2510,51 +3168,18 @@
 			return;
 		}
 
-		fm.request({
-			data: { cmd: 'get', target: file.hash, _t: file.ts },
-			options: { type: 'get', cache: true },
-			notify: { type: 'file', cnt: 1 },
-			preventDefault: true,
-		})
-			.done(function (data) {
-				var content = decodeEditorContent(fm, file, data);
-
-				editor.setValue(content);
-				editor.setOption('mode', resolveCodeMirrorMode(file.mime, file.name));
-				editor.fma_file_info = {
-					filename: file.name,
-					mime: file.mime,
-					hash: file.hash,
-				};
-
-				$dialog.data('fma-edit-hash', file.hash);
-				$ta.data('hash', file.hash);
-				setEditorSavedBaseline($dialog, content);
-
-				if (ctx) {
-					ctx.file = file;
-				}
-
-				setEditorDialogTitle($dialog, file.name);
-
-				if (typeof window.clearErrorHighlights === 'function') {
-					window.clearErrorHighlights(editor);
-				}
-
-				renderVscodeExplorer($dialog, fm);
-				editor.focus();
-				editor.refresh();
-				scheduleLegacyCodePilotSync({ delay: 80 });
-
-				$(document).trigger('afmp:editor-file-changed', [{ name: file.name, hash: file.hash }]);
-
-				var $content = $ta.closest('.ui-dialog-content');
-				var $editorWrap = $content.find('.fma-maximized-editor');
-				if ($editorWrap.length) {
-					syncCodeMirrorEditorSize(editor, $ta);
-				}
+		var conv = file.encoding || '';
+		requestEditorFileContent(fm, file, conv)
+			.done(function (payload) {
+				applyEditorLoadedContent($dialog, fm, file, editor, $ta, ctx, payload);
 			})
 			.fail(function (error) {
+				if (error && error.doconv) {
+					confirmEditorEncodingAndLoad(fm, $dialog, file, error.doconv, function (payload) {
+						applyEditorLoadedContent($dialog, fm, file, editor, $ta, ctx, payload);
+					});
+					return;
+				}
 				fm.error(error);
 			});
 	}
@@ -3733,7 +4358,11 @@
 							width: '100%',
 						});
 
-						var editor = window.CodeMirror.fromTextArea(textarea, {
+						var CodeMirrorLib = fmaGetCodeMirror();
+						if (!CodeMirrorLib || typeof CodeMirrorLib.fromTextArea !== 'function') {
+							return;
+						}
+						var editor = CodeMirrorLib.fromTextArea(textarea, {
 							mode: resolveCodeMirrorMode(mimeType, filename),
 							indentUnit: 4,
 							tabSize: 4,
@@ -3861,6 +4490,15 @@
 							window.clearErrorHighlights(instance);
 							instance.fma_file_info = null;
 						}
+						// Match stock elFinder editors: restore textarea before dialog destroy
+						// so reopen does not reuse a half-torn-down CodeMirror (AFM-1086).
+						if (instance && typeof instance.toTextArea === 'function') {
+							try {
+								instance.toTextArea();
+							} catch (e) {
+								/* ignore */
+							}
+						}
 						this.myCodeMirror = null;
 					},
 					focus: function (textarea, instance) {
@@ -3877,7 +4515,6 @@
 					save: function (textarea, editor) {
 						var code = editor.getValue();
 						var filename = editor.fma_file_info ? editor.fma_file_info.filename : 'unknown.php';
-
 						if (
 							filename.toLowerCase().endsWith('.php') ||
 							editor.getMode().name === 'php' ||
@@ -3906,6 +4543,164 @@
 		};
 	}
 
+	function afmRestoreOpenHashFromPasteResponse(response) {
+		var openHash = response && response.afmRestoreOpenHash;
+		if (!openHash && response && response.added && response.added.length) {
+			var i;
+			for (i = 0; i < response.added.length; i++) {
+				if (response.added[i] && response.added[i].phash && response.added[i].mime !== 'directory') {
+					openHash = response.added[i].phash;
+					break;
+				}
+			}
+			if (!openHash && response.added[0] && response.added[0].phash) {
+				openHash = response.added[0].phash;
+			}
+		}
+		return openHash || '';
+	}
+
+	function afmElfinderHashLooksLikeVolumeRoot(fm, hash) {
+		if (!fm || !hash) {
+			return false;
+		}
+		var f = fm.file(hash);
+		if (f) {
+			if (f.isroot) {
+				return true;
+			}
+			if (typeof fm.isRoot === 'function' && fm.isRoot(f)) {
+				return true;
+			}
+			if (!f.phash) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	function afmRememberRestoreOpenFolder(fm, openHash) {
+		if (!fm || !openHash) {
+			return;
+		}
+		fm._afmRestoreOpenPending = true;
+		fm._afmRestoreOpenHash = openHash;
+		try {
+			sessionStorage.setItem('afmRestoreOpenHash', openHash);
+		} catch (ignore) {}
+		if (fm._afmRestoreOpenPendingTimer) {
+			clearTimeout(fm._afmRestoreOpenPendingTimer);
+		}
+		fm._afmRestoreOpenPendingTimer = setTimeout(function () {
+			fm._afmRestoreOpenPending = false;
+			fm._afmRestoreOpenHash = null;
+			fm._afmRestoreOpenPendingTimer = null;
+			try {
+				sessionStorage.removeItem('afmRestoreOpenHash');
+			} catch (ignore) {}
+		}, 120000);
+	}
+
+	function afmClearRestoreOpenFolderHint(fm) {
+		if (fm) {
+			fm._afmRestoreOpenPending = false;
+			fm._afmRestoreOpenHash = null;
+			if (fm._afmRestoreOpenPendingTimer) {
+				clearTimeout(fm._afmRestoreOpenPendingTimer);
+				fm._afmRestoreOpenPendingTimer = null;
+			}
+		}
+		try {
+			sessionStorage.removeItem('afmRestoreOpenHash');
+		} catch (ignore) {}
+	}
+
+	function afmGetRestoreOpenFolderHint(fm) {
+		var openHash = fm && fm._afmRestoreOpenHash;
+		if (!openHash) {
+			try {
+				openHash = sessionStorage.getItem('afmRestoreOpenHash');
+			} catch (ignore) {}
+		}
+		return openHash || '';
+	}
+
+	function patchFmExecRestoreOpenFolder(fm) {
+		if (!fm || fm._afmRestoreOpenExecPatched) {
+			return;
+		}
+		fm._afmRestoreOpenExecPatched = true;
+		var origExec = fm.exec;
+		fm.exec = function (cmd, targets, cOpts) {
+			if (cmd === 'open') {
+				var wanted = afmGetRestoreOpenFolderHint(fm);
+				if (wanted) {
+					var list = targets;
+					if (list == null) {
+						list = [];
+					} else if (!Array.isArray(list)) {
+						list = [list];
+					}
+					if (list.length === 1) {
+						var th = list[0];
+						if (th === wanted) {
+							afmClearRestoreOpenFolderHint(fm);
+						} else if (afmElfinderHashLooksLikeVolumeRoot(fm, th)) {
+							targets = [wanted];
+							afmClearRestoreOpenFolderHint(fm);
+						}
+					}
+				}
+			}
+			return origExec.call(fm, cmd, targets, cOpts);
+		};
+	}
+
+	function bindElfinderRestoreOpenFolderFix(fm) {
+		if (!fm || fm._afmRestoreOpenFolderFix) {
+			return;
+		}
+		fm._afmRestoreOpenFolderFix = true;
+		patchFmExecRestoreOpenFolder(fm);
+
+		fm.bind('paste', function (e, data) {
+			var openHash = afmRestoreOpenHashFromPasteResponse(data);
+			if (openHash) {
+				afmRememberRestoreOpenFolder(fm, openHash);
+			}
+		});
+
+		fm.bind('request.paste', function (e, bindData) {
+			var opts = bindData && bindData.opts;
+			if (!opts) {
+				return;
+			}
+			var prevPrepare = opts.prepare;
+			opts.prepare = function (response) {
+				if (typeof prevPrepare === 'function') {
+					prevPrepare(response);
+				}
+				var openHash = afmRestoreOpenHashFromPasteResponse(response);
+				if (!openHash) {
+					return;
+				}
+				afmRememberRestoreOpenFolder(fm, openHash);
+				if (!opts.navigate || !opts.navigate.toast) {
+					return;
+				}
+				['inbuffer', 'incwd'].forEach(function (key) {
+					var toast = opts.navigate.toast[key];
+					if (toast && toast.action) {
+						toast.action.data = [openHash];
+						toast.action.msg = 'cmdopendir';
+						toast.action.cmd = 'open';
+						toast.action.cwdNot = openHash;
+					}
+				});
+			};
+		});
+	}
+
 	window.afmBuildElfinderOptions = function afmBuildElfinderOptions(params) {
 		params = params || {};
 		var afm = window.afm_object || {};
@@ -3922,7 +4717,56 @@
 					? afm.ui
 					: ['toolbar', 'tree', 'path', 'stat'];
 
-		return {
+		// AFM-1088: open-in-new-window target (query survives React hash rewrite).
+		var startPathHash = '';
+		try {
+			var qsStart = new URLSearchParams(window.location.search || '').get('afm_start');
+			if (qsStart) {
+				startPathHash = String(qsStart);
+			} else {
+				var pendingElf = sessionStorage.getItem('afm-pending-elf-hash') || '';
+				if (pendingElf) {
+					startPathHash = pendingElf;
+					sessionStorage.removeItem('afm-pending-elf-hash');
+				}
+			}
+			if (startPathHash) {
+				sessionStorage.removeItem('afm-pending-elf-hash');
+			}
+		} catch (e) {
+			startPathHash = '';
+		}
+
+		var localCdnBase = libraryUrl || '';
+		var emptyCdn = {
+			ace: '',
+			codemirror: localCdnBase ? localCdnBase + 'codemirror' : '',
+			ckeditor: '',
+			ckeditor5: '',
+			tinymce: '',
+			simplemde: '',
+			fabric: '',
+			fabric16: '',
+			tui: '',
+			hls: '',
+			dash: '',
+			flv: '',
+			videojs: '',
+			prettify: '',
+			psd: '',
+			rar: '',
+			zlibUnzip: '',
+			zlibGunzip: '',
+			bzip2: '',
+			marked: '',
+			sparkmd5: '',
+			jssha: '',
+			amr: '',
+			tiff: '',
+		};
+
+		var optsOut = {
+			cdns: emptyCdn,
 			cssAutoLoad: false,
 			url: ajaxUrl,
 			requestType: 'post',
@@ -3936,12 +4780,16 @@
 			i18nBaseUrl: libraryUrl ? libraryUrl + 'js/i18n/' : '',
 			workerBaseUrl: libraryUrl ? libraryUrl + 'js/worker/' : '',
 			ui: ui,
-			rememberLastDir: true,
+			rememberLastDir: !startPathHash,
 			useBrowserHistory: false,
 			requestMaxConn: 4,
 			showThreshold: 80,
 			sync: 0,
 			commandsOptions: {
+				opennew: {
+					// opennew.js itself keeps `page=` and strips OAuth return params (AFM-1088).
+					useOriginQuery: false,
+				},
 				search: {
 					searchTypes: {
 						SearchTag: { name: 'Content', title: 'Search inside file text (current folder only)' },
@@ -3958,6 +4806,7 @@
 					bindElfinderInfoDialogLayout(fm);
 					bindElfinderModalOverflowFix(fm);
 					bindElfinderIntegrationFileUrls(fm);
+					bindElfinderRestoreOpenFolderFix(fm);
 					window.dispatchEvent(new CustomEvent('afm-elfinder-loaded', { detail: { fm: fm } }));
 					if (!window._afmElfinderResizeBound) {
 						window._afmElfinderResizeBound = true;
@@ -3966,6 +4815,16 @@
 						});
 					}
 					setTimeout(window.afmResizeElfinder, 50);
+					// Strip afm_start from the URL after consume so reload stays on current dir.
+					try {
+						if (new URLSearchParams(window.location.search || '').has('afm_start')) {
+							var clean = new URL(window.location.href);
+							clean.searchParams.delete('afm_start');
+							window.history.replaceState(null, '', clean.pathname + clean.search + (clean.hash || '#/filemanager'));
+						}
+					} catch (err) {
+						/* ignore */
+					}
 				},
 				init: function (ev, fm) {
 					bindElfinderMessageDialogLayout(fm);
@@ -3973,12 +4832,17 @@
 					bindElfinderInfoDialogLayout(fm);
 					bindElfinderModalOverflowFix(fm);
 					bindElfinderIntegrationFileUrls(fm);
+					bindElfinderRestoreOpenFolderFix(fm);
 					if (typeof window.fmaInstallContentSearchUi === 'function') {
 						window.fmaInstallContentSearchUi(fm);
 					}
 				},
 			},
 		};
+		if (startPathHash) {
+			optsOut.startPathHash = startPathHash;
+		}
+		return optsOut;
 	};
 
 	window.afmMountElfinder = function afmMountElfinder($container, params) {

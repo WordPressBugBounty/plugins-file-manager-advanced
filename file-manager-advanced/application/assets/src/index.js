@@ -3,8 +3,7 @@
  * Replaces WordPress React module with proper React setup
  */
 
-import React from 'react';
-import { createRoot } from 'react-dom/client';
+import { createElement } from 'react';
 
 // Set public path for dynamic chunk loading
 /* eslint-disable camelcase */
@@ -70,6 +69,16 @@ function init() {
     sessionStorage.setItem('afm-active-tab', 'extension');
   }
 
+  // Honor explicit React tab hashes on reload (dashboard, settings, docs, etc.).
+  if (currentHash) {
+    const mainTab = currentHash.split('/')[0].toLowerCase();
+    const validTabs = ['dashboard', 'filemanager', 'settings', 'logs', 'notifications', 'extension', 'docs', 'pro'];
+    if (validTabs.includes(mainTab) && mainTab !== 'filemanager') {
+      sessionStorage.setItem('afm-active-tab', mainTab);
+      sessionStorage.setItem('afm-should-restore-tab', 'true');
+    }
+  }
+
   // Hard restore: if hash was stripped on reload, restore last non-filemanager tab before app mounts.
   if (!currentHash && filemanagerRedirect !== 'true') {
     const savedTab = sessionStorage.getItem('afm-active-tab');
@@ -103,6 +112,15 @@ function init() {
     sessionStorage.removeItem('afm-active-tab');
   } else if (!currentHash || currentHash.startsWith('elf_')) {
     // No hash or elFinder hash - likely a File Manager menu click
+    // AFM-1088: stash #elf_<hash> so open-in-new-window can open the target folder
+    // after React rewrites the hash to #/filemanager.
+    if (currentHash && currentHash.startsWith('elf_')) {
+      try {
+        sessionStorage.setItem('afm-pending-elf-hash', currentHash.slice(4));
+      } catch (e) {
+        /* ignore */
+      }
+    }
     // BUT: Only clear restore flag if filemanagerRedirect is NOT set
     // (to avoid clearing it when Pro activation redirect happens)
     if (filemanagerRedirect !== 'true') {
@@ -111,7 +129,15 @@ function init() {
     }
   }
 
-  const root = createRoot(rootElement);
-  root.render(React.createElement(App));
+  const createRootFn =
+    typeof window !== 'undefined' && window.ReactDOM && typeof window.ReactDOM.createRoot === 'function'
+      ? window.ReactDOM.createRoot
+      : null;
+  if (!createRootFn) {
+    console.error('AFM: ReactDOM.createRoot is unavailable. Check that react-dom is enqueued before afm-react-admin.');
+    return;
+  }
+  const root = createRootFn(rootElement);
+  root.render(createElement(App));
 }
 

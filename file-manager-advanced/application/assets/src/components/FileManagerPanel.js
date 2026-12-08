@@ -162,7 +162,10 @@ export default function FileManagerPanel({ activeTab }) {
     // Switching from any other tab → full page reload so elFinder remounts with fresh settings/volumes.
     if (prevTab && prevTab !== 'filemanager') {
       sessionStorage.setItem('afm-active-tab', 'filemanager');
+      sessionStorage.setItem('afm-force-filemanager', 'true');
       sessionStorage.removeItem('afm-should-restore-tab');
+      sessionStorage.removeItem('afm-extension-integration');
+      sessionStorage.removeItem('afm-oauth-redirect');
       window.location.reload();
       return;
     }
@@ -297,6 +300,21 @@ export default function FileManagerPanel({ activeTab }) {
               window.afm_object.hide_path = settings.hide_path == '1' || settings.hide_path == 1 ? 1 : 0;
               // Update debug_enabled setting (CRITICAL: must be updated for debug feature to work after settings change)
               window.afm_object.debug_enabled = settings.fma_debug_enabled == '1' || settings.fma_debug_enabled == 1 ? '1' : '0';
+              if (typeof res.public_url_wordpress_alias !== 'undefined') {
+                window.afm_object.public_url_wordpress_alias = !!res.public_url_wordpress_alias;
+              }
+              if (res.public_files_url_prefix) {
+                window.afm_object.public_files_url_prefix = res.public_files_url_prefix;
+              }
+              if (res.public_alias_stream_key) {
+                window.afm_object.public_alias_stream_key = res.public_alias_stream_key;
+              }
+              if (typeof res.public_url_alias_uploads_relative !== 'undefined') {
+                window.afm_object.public_url_alias_uploads_relative = !!res.public_url_alias_uploads_relative;
+              }
+              if (typeof res.public_files_require_auth_urls !== 'undefined') {
+                window.afm_object.public_files_require_auth_urls = !!res.public_files_require_auth_urls;
+              }
               // Use saved display_ui_options from settings (not ui_options which is the full list)
               // If display_ui_options exists (even if empty array), use it
               // Only fallback to full list if display_ui_options is undefined/null (never been set)
@@ -344,8 +362,13 @@ export default function FileManagerPanel({ activeTab }) {
             // Only load theme CSS if it's a custom theme (not 'light')
             let themeCssLoaded = Promise.resolve();
             if (['dark', 'grey', 'windows10', 'bootstrap', 'mono', 'm-light', 'moono'].includes(newTheme)) {
-              const libraryUrl = window.afm_object?.plugin_url || '';
-              const themeCssUrl = libraryUrl + 'application/library/themes/' + newTheme + '/css/theme.css';
+              const pluginUrl = window.afm_object?.plugin_url || '';
+              const proLibraryUrl = window.afm_object?.pro_library_url || '';
+              const proThemes = window.afm_object?.pro_elfinder_themes || [];
+              const themeBase = proThemes.includes(newTheme) && proLibraryUrl
+                ? proLibraryUrl
+                : pluginUrl + 'application/library/';
+              const themeCssUrl = themeBase + 'themes/' + newTheme + '/css/theme.css';
 
               // Add new theme CSS and wait for it to load
               const link = document.createElement('link');
@@ -384,8 +407,15 @@ export default function FileManagerPanel({ activeTab }) {
             // Only load CodeMirror theme if it's not 'default'
             let cmThemeCssLoaded = Promise.resolve();
             if (newCmTheme !== 'default') {
-              const libraryUrl = window.afm_object?.plugin_url || '';
-              const cmThemeCssUrl = libraryUrl + 'application/library/codemirror/theme/' + newCmTheme + '.css';
+              const pluginUrl = window.afm_object?.plugin_url || '';
+              const proLibraryUrl = window.afm_object?.pro_library_url || '';
+              const cmList = Array.isArray(res.cm_themes) ? res.cm_themes : [];
+              const cmMeta = cmList.find((t) => t && (t.title === newCmTheme || t.name === newCmTheme));
+              const cmIsPro = cmMeta && cmMeta.pro;
+              const cmBase = cmIsPro && proLibraryUrl
+                ? proLibraryUrl
+                : pluginUrl + 'application/library/';
+              const cmThemeCssUrl = cmBase + 'codemirror/theme/' + newCmTheme + '.css';
 
               // Add new CodeMirror theme CSS and wait for it to load
               const link = document.createElement('link');

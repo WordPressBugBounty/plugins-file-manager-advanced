@@ -658,23 +658,54 @@ File Manager File Logs
     margin-left: 25px;
 }
 
-.file-logs__wrap,
-.dropbox__wrap,
-.fma__wrap {
-    opacity: 0.5;
-    position:relative;
+.fma-pro-upgrade-screen__badge {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: linear-gradient(270deg, #011d33 0%, #3f6972 100%);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    vertical-align: middle;
 }
 
-.file-logs__wrap::before,
-.dropbox__wrap::before,
-.fma__wrap::before {
-    content: "";
+.fma-pro-upgrade-screen__notice {
+    max-width: 720px;
+    margin-top: 16px;
+}
+
+.afm-adminer-teaser-screen .fma__heading {
+    margin-bottom: 20px;
+}
+
+.afm-adminer-teaser {
     display: block;
     width: 100%;
-    height: 100%;
-    position: absolute;
-    top: 0;
-    left: 0;
-    z-index: 1;
-    background: transparent;
+    max-width: 1200px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid #c3c4c7;
+    border-radius: 4px;
+    background: #fff;
+    cursor: pointer;
+    overflow: hidden;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    transition: box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.afm-adminer-teaser:hover,
+.afm-adminer-teaser:focus {
+    border-color: #3f6972;
+    box-shadow: 0 4px 16px rgba(63, 105, 114, 0.15);
+    outline: none;
+}
+
+.afm-adminer-teaser__image {
+    display: block;
+    width: 100%;
+    height: auto;
+    vertical-align: middle;
+    pointer-events: none;
+    user-select: none;
 }

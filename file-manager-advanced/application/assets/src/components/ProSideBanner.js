@@ -1,16 +1,17 @@
 import React, { useState } from 'react';
+import { __ } from '../i18n';
 import { buildRestUrl } from '../utils/api';
 
 const FEATURES = [
-  'Multiple Cloud Integrations.',
-  'Frontend access.',
-  'Built-in database access.',
-  'Role-based access control.',
-  'Private folder access.',
-  'Hide sensitive files & folders.',
-  'Advanced themes selection.',
-  'Multilingual support.',
-  'Operation controls for users.',
+  __( 'Multiple Cloud Integrations.', 'file-manager-advanced' ),
+  __( 'Frontend access.', 'file-manager-advanced' ),
+  __( 'Built-in database access.', 'file-manager-advanced' ),
+  __( 'Role-based access control.', 'file-manager-advanced' ),
+  __( 'Private folder access.', 'file-manager-advanced' ),
+  __( 'Hide sensitive files & folders.', 'file-manager-advanced' ),
+  __( 'Advanced themes selection.', 'file-manager-advanced' ),
+  __( 'Multilingual support.', 'file-manager-advanced' ),
+  __( 'Operation controls for users.', 'file-manager-advanced' ),
 ];
 
 function getShellAsset(filename) {
@@ -63,11 +64,11 @@ export default function ProSideBanner({ onHidden }) {
   };
 
   return (
-    <aside className="afm-fm-pro-banner" aria-label="Advanced File Manager Pro">
+    <aside className="afm-fm-pro-banner" aria-label={__( 'Advanced File Manager Pro', 'file-manager-advanced' )}>
       <div className="afm-fm-pro-banner__inner">
         <div className="afm-fm-pro-banner__body">
           <h2 className="afm-fm-pro-banner__title">
-            Simplify file management with more advanced features!
+            {__( 'Simplify file management with more advanced features!', 'file-manager-advanced' )}
           </h2>
           <ul className="afm-fm-pro-banner__features">
             {FEATURES.map((label) => (
@@ -89,7 +90,7 @@ export default function ProSideBanner({ onHidden }) {
               target="_blank"
               rel="noopener noreferrer"
             >
-              Upgrade Now
+              {__( 'Upgrade Now', 'file-manager-advanced' )}
             </a>
             <button
               type="button"
@@ -97,7 +98,7 @@ export default function ProSideBanner({ onHidden }) {
               onClick={hideBanner}
               disabled={hiding}
             >
-              Hide Banner
+              {__( 'Hide Banner', 'file-manager-advanced' )}
             </button>
           </div>
         </div>

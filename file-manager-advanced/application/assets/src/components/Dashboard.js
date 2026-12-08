@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { getApiRoot, buildRestUrl } from '../utils/api';
+import { __ } from '../i18n';
 import ProOverlay from './ProOverlay';
 
 const STORAGE_REFRESH_KEY = 'afm_storage_usage_v3';
@@ -249,18 +250,18 @@ export default function Dashboard() {
       background: `conic-gradient(${DONUT_COLORS.video} 0 ${p1}%, ${DONUT_COLORS.images} ${p1}% ${p2}%, ${DONUT_COLORS.documents} ${p2}% ${p3}%, ${DONUT_COLORS.code} ${p3}% ${p4}%, ${DONUT_COLORS.other} ${p4}% 100%)`
     };
     legend = [
-      { color: DONUT_COLORS.video, label: 'Video', bytes: b.video?.bytes, files: b.video?.files },
-      { color: DONUT_COLORS.images, label: 'Images', bytes: b.images?.bytes, files: b.images?.files },
-      { color: DONUT_COLORS.documents, label: 'Documents', bytes: b.documents?.bytes, files: b.documents?.files },
-      { color: DONUT_COLORS.code, label: 'Code', bytes: b.code?.bytes, files: b.code?.files },
-      { color: DONUT_COLORS.other, label: 'Other', bytes: b.other?.bytes, files: b.other?.files }
+      { color: DONUT_COLORS.video, label: __( 'Video', 'file-manager-advanced' ), bytes: b.video?.bytes, files: b.video?.files },
+      { color: DONUT_COLORS.images, label: __( 'Images', 'file-manager-advanced' ), bytes: b.images?.bytes, files: b.images?.files },
+      { color: DONUT_COLORS.documents, label: __( 'Documents', 'file-manager-advanced' ), bytes: b.documents?.bytes, files: b.documents?.files },
+      { color: DONUT_COLORS.code, label: __( 'Code', 'file-manager-advanced' ), bytes: b.code?.bytes, files: b.code?.files },
+      { color: DONUT_COLORS.other, label: __( 'Other', 'file-manager-advanced' ), bytes: b.other?.bytes, files: b.other?.files }
     ];
     segments = [
-      { color: DONUT_COLORS.video, label: 'Video', bytes: b.video?.bytes || 0, files: b.video?.files || 0, start: 0, end: p1 },
-      { color: DONUT_COLORS.images, label: 'Images', bytes: b.images?.bytes || 0, files: b.images?.files || 0, start: p1, end: p2 },
-      { color: DONUT_COLORS.documents, label: 'Documents', bytes: b.documents?.bytes || 0, files: b.documents?.files || 0, start: p2, end: p3 },
-      { color: DONUT_COLORS.code, label: 'Code', bytes: b.code?.bytes || 0, files: b.code?.files || 0, start: p3, end: p4 },
-      { color: DONUT_COLORS.other, label: 'Other', bytes: b.other?.bytes || 0, files: b.other?.files || 0, start: p4, end: 100 }
+      { color: DONUT_COLORS.video, label: __( 'Video', 'file-manager-advanced' ), bytes: b.video?.bytes || 0, files: b.video?.files || 0, start: 0, end: p1 },
+      { color: DONUT_COLORS.images, label: __( 'Images', 'file-manager-advanced' ), bytes: b.images?.bytes || 0, files: b.images?.files || 0, start: p1, end: p2 },
+      { color: DONUT_COLORS.documents, label: __( 'Documents', 'file-manager-advanced' ), bytes: b.documents?.bytes || 0, files: b.documents?.files || 0, start: p2, end: p3 },
+      { color: DONUT_COLORS.code, label: __( 'Code', 'file-manager-advanced' ), bytes: b.code?.bytes || 0, files: b.code?.files || 0, start: p3, end: p4 },
+      { color: DONUT_COLORS.other, label: __( 'Other', 'file-manager-advanced' ), bytes: b.other?.bytes || 0, files: b.other?.files || 0, start: p4, end: 100 }
     ];
     if (st.fs && st.fs.total > 0) {
       unusedPct = Math.max(0, Math.round((st.fs.free / st.fs.total) * 100));
@@ -318,9 +319,12 @@ export default function Dashboard() {
   };
 
   const proFeatures = [
-    ['DB Adminer Database Support', 'AI CodePilot'],
-    ['Front-end Block Support', '5+ Cloud Storage Integrations'],
-    ['Notifications', 'And More Pro Features']
+    [{ label: __( 'DB Adminer Database Support', 'file-manager-advanced' ) }, { label: __( 'AI CodePilot', 'file-manager-advanced' ) }],
+    [{ label: __( 'Front-end Block Support', 'file-manager-advanced' ) }, { label: __( '5+ Cloud Storage Integrations', 'file-manager-advanced' ) }],
+    [
+      { label: __( 'Notifications', 'file-manager-advanced' ), showNotificationChannels: true },
+      { label: __( 'And More Pro Features', 'file-manager-advanced' ) },
+    ],
   ];
 
   return (
@@ -328,14 +332,14 @@ export default function Dashboard() {
       {/* Storage Usage Card */}
       <div className="afm-card">
         <div className="afm-card__header">
-          Storage Usage
+          {__( 'Storage Usage', 'file-manager-advanced' )}
           <button
             type="button"
             className="afm-storage-refresh"
             onClick={handleStorageRefresh}
             disabled={loading}
           >
-            Refresh
+            {__( 'Refresh', 'file-manager-advanced' )}
           </button>
         </div>
         <div className="afm-card__body afm-storage-flex">
@@ -363,7 +367,7 @@ export default function Dashboard() {
           ) : (
             <>
               <div className="afm-storage-stats">
-                <div className="afm-storage-stats__label">Total Local Bytes / Files</div>
+                <div className="afm-storage-stats__label">{__( 'Total Local Bytes / Files', 'file-manager-advanced' )}</div>
                 <div className="afm-storage-stats__total">
                   {st ? formatBytes(st.total?.bytes || 0) : '—'}
                   {' '}
@@ -392,7 +396,7 @@ export default function Dashboard() {
                 />
                 <div className="afm-donut-center">
                   {unusedPct}%
-                  <div className="afm-donut-center__sub">Unused</div>
+                  <div className="afm-donut-center__sub">{__( 'Unused', 'file-manager-advanced' )}</div>
                 </div>
                 {hoveredSegment && (
                   <div
@@ -407,10 +411,10 @@ export default function Dashboard() {
                       <div>{hoveredSegment.label}</div>
                     </div>
                     <div className="afm-donut-tooltip__body">
-                      <div>Size: {formatBytes(hoveredSegment.bytes)}</div>
-                      <div>Files: {hoveredSegment.files.toLocaleString()}</div>
+                      <div>{__( 'Size:', 'file-manager-advanced' )} {formatBytes(hoveredSegment.bytes)}</div>
+                      <div>{__( 'Files:', 'file-manager-advanced' )} {hoveredSegment.files.toLocaleString()}</div>
                       <div className="afm-donut-tooltip__pct">
-                        {(hoveredSegment.end - hoveredSegment.start).toFixed(1)}% of storage
+                        {(hoveredSegment.end - hoveredSegment.start).toFixed(1)}{__( '% of storage', 'file-manager-advanced' )}
                       </div>
                     </div>
                   </div>
@@ -423,7 +427,7 @@ export default function Dashboard() {
 
       {/* Plugin Settings Card */}
       <div className="afm-card afm-plugin-settings">
-        <div className="afm-card__header">Plugin Settings & Quick Access</div>
+        <div className="afm-card__header">{__( 'Plugin Settings & Quick Access', 'file-manager-advanced' )}</div>
         <div className="afm-card__body">
           {pluginSettingsLoading ? (
             <div className="afm-plugin-settings-skeleton">
@@ -452,28 +456,28 @@ export default function Dashboard() {
             return (
               <div>
                 <div className="afm-plugin-info-section">
-                  <div className="afm-section-title">Plugin Information</div>
+                  <div className="afm-section-title">{__( 'Plugin Information', 'file-manager-advanced' )}</div>
                   <div className="afm-plugin-info-list">
                     <div className="afm-plugin-info-row">
-                      <span className="afm-plugin-info-row__label">Theme:</span>
+                      <span className="afm-plugin-info-row__label">{__( 'Theme:', 'file-manager-advanced' )}</span>
                       <span className="afm-plugin-info-row__value">{ps.theme_display || '—'}</span>
                     </div>
                     <div className="afm-plugin-info-row">
-                      <span className="afm-plugin-info-row__label">Root Directory:</span>
+                      <span className="afm-plugin-info-row__label">{__( 'Root Directory:', 'file-manager-advanced' )}</span>
                       <span className="afm-plugin-info-row__value afm-plugin-info-row__value--path" title={ps.root_directory || ''}>
                         {ps.root_directory || '—'}
                       </span>
                     </div>
                     <div className="afm-plugin-info-row">
-                      <span className="afm-plugin-info-row__label">Who Can Access:</span>
+                      <span className="afm-plugin-info-row__label">{__( 'Who Can Access:', 'file-manager-advanced' )}</span>
                       <span className="afm-plugin-info-row__value">
-                        {ps.allowed_roles_display && ps.allowed_roles_display.length ? ps.allowed_roles_display.join(', ') : 'Administrator'}
+                        {ps.allowed_roles_display && ps.allowed_roles_display.length ? ps.allowed_roles_display.join(', ') : __( 'Administrator', 'file-manager-advanced' )}
                       </span>
                     </div>
                   </div>
                 </div>
                 <div className="afm-quick-actions-section">
-                  <div className="afm-section-title">Quick Actions</div>
+                  <div className="afm-section-title">{__( 'Quick Actions', 'file-manager-advanced' )}</div>
                   <div className="afm-quick-actions-grid">
                     <a
                       href="#/filemanager"
@@ -483,7 +487,7 @@ export default function Dashboard() {
                         window.location.hash = '#/filemanager';
                       }}
                     >
-                      Open File Manager
+                      {__( 'Open File Manager', 'file-manager-advanced' )}
                     </a>
                     <a
                       href="#/settings/general-settings"
@@ -498,7 +502,7 @@ export default function Dashboard() {
                         }, 2000);
                       }}
                     >
-                      Configure Settings
+                      {__( 'Configure Settings', 'file-manager-advanced' )}
                     </a>
                     <a
                       href={(window.afmReact && window.afmReact.docsUrl) || 'https://advancedfilemanager.com/documentation/'}
@@ -506,7 +510,7 @@ export default function Dashboard() {
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      Documentation
+                      {__( 'Documentation', 'file-manager-advanced' )}
                     </a>
                     <a
                       href={(window.afmReact && window.afmReact.supportUrl) || 'https://objectsws.atlassian.net/servicedesk/customer/portal/37'}
@@ -514,7 +518,7 @@ export default function Dashboard() {
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      Get Support
+                      {__( 'Get Support', 'file-manager-advanced' )}
                     </a>
                   </div>
                 </div>
@@ -531,30 +535,37 @@ export default function Dashboard() {
             <div className="afm-pro-upgrade-banner__content">
               <div className="afm-pro-upgrade-banner__badge">
                 <img src={getDashboardAsset('bolt.svg')} alt="" width={10} height={13} />
-                <span>Unlock AFM Pro</span>
+                <span>{__( 'Unlock AFM Pro', 'file-manager-advanced' )}</span>
               </div>
               <h2 className="afm-pro-upgrade-banner__title">
-                Take Complete Control of Your WordPress Files
+                {__( 'Take Complete Control of Your WordPress Files', 'file-manager-advanced' )}
               </h2>
               <p className="afm-pro-upgrade-banner__desc">
-                Unlock powerful file management, cloud storage, database tools, AI assistance, and 5+ integrations, all from your WordPress dashboard.
+                {__( 'Unlock powerful file management, cloud storage, database tools, AI assistance, and 5+ integrations — all from your WordPress dashboard.', 'file-manager-advanced' )}
               </p>
               <div className="afm-pro-upgrade-banner__features">
                 {proFeatures.map((row, rowIndex) => (
                   <div key={rowIndex} className="afm-pro-upgrade-banner__feature-row">
-                    {row.map((label) => (
-                      <div key={label} className="afm-pro-upgrade-banner__feature">
+                    {row.map((item) => (
+                      <div
+                        key={item.label}
+                        className={
+                          item.showNotificationChannels
+                            ? 'afm-pro-upgrade-banner__feature afm-pro-upgrade-banner__feature--notifications'
+                            : 'afm-pro-upgrade-banner__feature'
+                        }
+                      >
                         <img src={getDashboardAsset('check.svg')} alt="" width={15} height={13} />
-                        <span>{label}</span>
-                        {label === 'Notifications' ? (
+                        <span>{item.label}</span>
+                        {item.showNotificationChannels && (
                           <img
-                            src={getDashboardAsset('notifications-badge.png')}
+                            className="afm-pro-upgrade-banner__notification-channels"
+                            src={getDashboardAsset('notifications-inline-icons.png')}
                             alt=""
-                            className="afm-pro-upgrade-banner__notif-badge"
                             width={52}
                             height={32}
                           />
-                        ) : null}
+                        )}
                       </div>
                     ))}
                   </div>
@@ -566,13 +577,13 @@ export default function Dashboard() {
                 rel="noopener noreferrer"
                 className="afm-pro-upgrade-banner__cta"
               >
-                Upgrade Now
+                {__( 'Upgrade Now', 'file-manager-advanced' )}
               </a>
             </div>
             <div className="afm-pro-upgrade-banner__art">
               <img
                 src={getDashboardAsset('promo-art.png')}
-                alt="AFM Pro features preview"
+                alt={__( 'AFM Pro features preview', 'file-manager-advanced' )}
                 width={532}
                 height={360}
               />
@@ -585,8 +596,8 @@ export default function Dashboard() {
       {hasPro && (
         <div className="afm-card afm-activity">
           <div className="afm-card__header">
-            <span>Activity Logs</span>
-            <a href="#/logs" className="afm-card__header-link">View All Logs</a>
+            <span>{__( 'Activity Logs', 'file-manager-advanced' )}</span>
+            <a href="#/logs" className="afm-card__header-link">{__( 'View All Logs', 'file-manager-advanced' )}</a>
           </div>
           <div className="afm-card__body">
             {logsLoading ? (
@@ -638,16 +649,16 @@ export default function Dashboard() {
                   <thead>
                     <tr>
                       <th className="afm-logs-col-check" scope="col">
-                        <input type="checkbox" disabled aria-label="Select all logs" />
+                        <input type="checkbox" disabled aria-label={__( 'Select all logs', 'file-manager-advanced' )} />
                       </th>
-                      <th scope="col"><span>ID</span> <span className="afm-logs-sort" aria-hidden="true"><img src={getShellAsset('logs-sort.svg')} alt="" width="12" height="12" /><img src={getShellAsset('logs-sort.svg')} alt="" width="12" height="12" className="afm-logs-sort__up" /></span></th>
-                      <th scope="col"><span>User</span> <span className="afm-logs-sort" aria-hidden="true"><img src={getShellAsset('logs-sort.svg')} alt="" width="12" height="12" /><img src={getShellAsset('logs-sort.svg')} alt="" width="12" height="12" className="afm-logs-sort__up" /></span></th>
-                      <th scope="col"><span>Date &amp; Time</span> <span className="afm-logs-sort" aria-hidden="true"><img src={getShellAsset('logs-sort.svg')} alt="" width="12" height="12" /><img src={getShellAsset('logs-sort.svg')} alt="" width="12" height="12" className="afm-logs-sort__up" /></span></th>
-                      <th scope="col"><span>Event</span> <span className="afm-logs-sort" aria-hidden="true"><img src={getShellAsset('logs-sort.svg')} alt="" width="12" height="12" /><img src={getShellAsset('logs-sort.svg')} alt="" width="12" height="12" className="afm-logs-sort__up" /></span></th>
-                      <th scope="col"><span>File Path</span> <span className="afm-logs-sort" aria-hidden="true"><img src={getShellAsset('logs-sort.svg')} alt="" width="12" height="12" /><img src={getShellAsset('logs-sort.svg')} alt="" width="12" height="12" className="afm-logs-sort__up" /></span></th>
-                      <th scope="col">Type</th>
-                      <th scope="col">IP Address</th>
-                      <th scope="col">Actions</th>
+                      <th scope="col"><span>{__( 'ID', 'file-manager-advanced' )}</span> <span className="afm-logs-sort" aria-hidden="true"><img src={getShellAsset('logs-sort.svg')} alt="" width="12" height="12" /><img src={getShellAsset('logs-sort.svg')} alt="" width="12" height="12" className="afm-logs-sort__up" /></span></th>
+                      <th scope="col"><span>{__( 'User', 'file-manager-advanced' )}</span> <span className="afm-logs-sort" aria-hidden="true"><img src={getShellAsset('logs-sort.svg')} alt="" width="12" height="12" /><img src={getShellAsset('logs-sort.svg')} alt="" width="12" height="12" className="afm-logs-sort__up" /></span></th>
+                      <th scope="col"><span>{__( 'Date & Time', 'file-manager-advanced' )}</span> <span className="afm-logs-sort" aria-hidden="true"><img src={getShellAsset('logs-sort.svg')} alt="" width="12" height="12" /><img src={getShellAsset('logs-sort.svg')} alt="" width="12" height="12" className="afm-logs-sort__up" /></span></th>
+                      <th scope="col"><span>{__( 'Event', 'file-manager-advanced' )}</span> <span className="afm-logs-sort" aria-hidden="true"><img src={getShellAsset('logs-sort.svg')} alt="" width="12" height="12" /><img src={getShellAsset('logs-sort.svg')} alt="" width="12" height="12" className="afm-logs-sort__up" /></span></th>
+                      <th scope="col"><span>{__( 'File Path', 'file-manager-advanced' )}</span> <span className="afm-logs-sort" aria-hidden="true"><img src={getShellAsset('logs-sort.svg')} alt="" width="12" height="12" /><img src={getShellAsset('logs-sort.svg')} alt="" width="12" height="12" className="afm-logs-sort__up" /></span></th>
+                      <th scope="col">{__( 'Type', 'file-manager-advanced' )}</th>
+                      <th scope="col">{__( 'IP Address', 'file-manager-advanced' )}</th>
+                      <th scope="col">{__( 'Actions', 'file-manager-advanced' )}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -656,7 +667,7 @@ export default function Dashboard() {
                       if (displayLogs.length === 0) {
                         return (
                           <tr>
-                            <td colSpan="9" className="afm-logs-empty">No logs found.</td>
+                            <td colSpan="9" className="afm-logs-empty">{__( 'No logs found.', 'file-manager-advanced' )}</td>
                           </tr>
                         );
                       }
@@ -760,7 +771,7 @@ export default function Dashboard() {
       {hasPro && (
         <div className="afm-card afm-quick" style={{ position: 'relative' }}>
           <div className="afm-card__header">
-            <span>Integrations</span>
+            <span>{__( 'Integrations', 'file-manager-advanced' )}</span>
             <a
               href="#/extension"
               className="afm-card__header-link"
@@ -769,7 +780,7 @@ export default function Dashboard() {
                 window.location.hash = '#/extension';
               }}
             >
-              Manage Settings
+              {__( 'Manage Settings', 'file-manager-advanced' )}
             </a>
           </div>
           <div className="afm-card__body" style={{ position: 'relative' }}>
@@ -866,7 +877,7 @@ export default function Dashboard() {
                           {connected ? (
                             <span className="qa-connected-badge">
                               <span className="qa-connected-badge__dot" aria-hidden="true" />
-                              Connected
+                              {__( 'Connected', 'file-manager-advanced' )}
                             </span>
                           ) : null}
                         </a>
@@ -883,8 +894,8 @@ export default function Dashboard() {
       {viewLog && (
         <div className="afm-log-detail-modal" onClick={() => setViewLog(null)}>
           <div className="afm-log-detail-dialog" onClick={(e) => e.stopPropagation()}>
-            <button type="button" className="afm-log-detail-close" onClick={() => setViewLog(null)} aria-label="Close">×</button>
-            <h3>Log Detail</h3>
+            <button type="button" className="afm-log-detail-close" onClick={() => setViewLog(null)} aria-label={__( 'Close', 'file-manager-advanced' )}>×</button>
+            <h3>{__( 'Log Detail', 'file-manager-advanced' )}</h3>
             <div className="afm-log-detail-body">{viewLog.message || ''}</div>
           </div>
         </div>

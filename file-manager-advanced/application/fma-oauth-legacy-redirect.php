@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals -- OAuth redirect helpers; fma_* prefix is the public API.
+
 if ( ! function_exists( 'fma_oauth_should_redirect_legacy_to_react_ui' ) ) {
 	/**
 	 * Whether OAuth callbacks on legacy afmp-* pages should return to React UI.
@@ -45,15 +47,15 @@ if ( ! function_exists( 'fma_oauth_resolve_redirect_hash' ) ) {
 	 * @return string
 	 */
 	function fma_oauth_resolve_redirect_hash( $default_hash ) {
-		if ( isset( $_GET['redirect_hash'] ) ) {
-			$candidate = sanitize_text_field( wp_unslash( $_GET['redirect_hash'] ) );
+		if ( isset( $_GET['redirect_hash'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only request data; capability or connector auth applies.
+			$candidate = sanitize_text_field( wp_unslash( $_GET['redirect_hash'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only request data; capability or connector auth applies.
 			if ( is_string( $candidate ) && strpos( $candidate, '#/' ) === 0 ) {
 				return $candidate;
 			}
 		}
 
-		if ( isset( $_GET['state'] ) ) {
-			$state = sanitize_text_field( wp_unslash( $_GET['state'] ) );
+		if ( isset( $_GET['state'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only request data; capability or connector auth applies.
+			$state = sanitize_text_field( wp_unslash( $_GET['state'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only request data; capability or connector auth applies.
 			if ( is_string( $state ) && strpos( $state, '#/' ) === 0 ) {
 				return $state;
 			}
@@ -81,31 +83,31 @@ if ( ! function_exists( 'fma_maybe_redirect_legacy_oauth_to_react_ui' ) ) {
 			return;
 		}
 
-		$page = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
+		$page = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only request data; capability or connector auth applies.
 		if ( '' === $page ) {
 			return;
 		}
 
 		$integrations = array(
 			'afmp-googledrive' => array(
-				'connected_transient' => 'afmp_googledrive_connected',
-				'connected_param'     => 'googledrive_connected',
-				'error_transient'     => 'afmp_googledrive_error',
-				'error_param'         => 'googledrive_error',
+				'connected_transient'    => 'afmp_googledrive_connected',
+				'connected_param'        => 'googledrive_connected',
+				'error_transient'        => 'afmp_googledrive_error',
+				'error_param'            => 'googledrive_error',
 				'disconnected_transient' => 'afmp_googledrive_disconnected',
-				'disconnected_param'  => 'googledrive_disconnected',
-				'default_hash'        => '#/extension/google-drive',
+				'disconnected_param'     => 'googledrive_disconnected',
+				'default_hash'           => '#/extension/google-drive',
 			),
 			'afmp-dropbox'     => array(
-				'connected_transient'       => 'afmp_dropbox_success',
-				'connected_transient_value' => 'connected',
-				'connected_param'           => 'dropbox_connected',
-				'error_transient'           => 'afmp_dropbox_error',
-				'error_param'               => 'dropbox_error',
-				'disconnected_transient'    => 'afmp_dropbox_success',
+				'connected_transient'          => 'afmp_dropbox_success',
+				'connected_transient_value'    => 'connected',
+				'connected_param'              => 'dropbox_connected',
+				'error_transient'              => 'afmp_dropbox_error',
+				'error_param'                  => 'dropbox_error',
+				'disconnected_transient'       => 'afmp_dropbox_success',
 				'disconnected_transient_value' => 'disconnected',
-				'disconnected_param'        => 'dropbox_disconnected',
-				'default_hash'              => '#/extension/dropbox',
+				'disconnected_param'           => 'dropbox_disconnected',
+				'default_hash'                 => '#/extension/dropbox',
 			),
 			'afmp-pcloud'      => array(
 				'connected_param'    => 'pcloud_connected',
@@ -115,13 +117,13 @@ if ( ! function_exists( 'fma_maybe_redirect_legacy_oauth_to_react_ui' ) ) {
 				'default_hash'       => '#/extension/pcloud',
 			),
 			'afmp-onedrive'    => array(
-				'connected_transient' => 'afmp_onedrive_connected',
-				'connected_param'     => 'onedrive_connected',
-				'error_transient'     => 'afmp_onedrive_error',
-				'error_param'         => 'onedrive_error',
+				'connected_transient'    => 'afmp_onedrive_connected',
+				'connected_param'        => 'onedrive_connected',
+				'error_transient'        => 'afmp_onedrive_error',
+				'error_param'            => 'onedrive_error',
 				'disconnected_transient' => 'afmp_onedrive_disconnected',
-				'disconnected_param'  => 'onedrive_disconnected',
-				'default_hash'        => '#/extension/onedrive',
+				'disconnected_param'     => 'onedrive_disconnected',
+				'default_hash'           => '#/extension/onedrive',
 			),
 		);
 
@@ -129,9 +131,9 @@ if ( ! function_exists( 'fma_maybe_redirect_legacy_oauth_to_react_ui' ) ) {
 			return;
 		}
 
-		$config        = $integrations[ $page ];
-		$redirect_hash = fma_oauth_resolve_redirect_hash( $config['default_hash'] );
-		$args          = array(
+		$config          = $integrations[ $page ];
+		$redirect_hash   = fma_oauth_resolve_redirect_hash( $config['default_hash'] );
+		$args            = array(
 			'redirect_hash' => $redirect_hash,
 		);
 		$should_redirect = false;
@@ -148,7 +150,7 @@ if ( ! function_exists( 'fma_maybe_redirect_legacy_oauth_to_react_ui' ) ) {
 			}
 		}
 
-		if ( ! $should_redirect && ! empty( $config['connected_param'] ) && isset( $_GET[ $config['connected_param'] ] ) && '1' === sanitize_text_field( wp_unslash( $_GET[ $config['connected_param'] ] ) ) ) {
+		if ( ! $should_redirect && ! empty( $config['connected_param'] ) && isset( $_GET[ $config['connected_param'] ] ) && '1' === sanitize_text_field( wp_unslash( $_GET[ $config['connected_param'] ] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only request data; capability or connector auth applies.
 			$args[ $config['connected_param'] ] = '1';
 			$should_redirect                    = true;
 		}
@@ -177,7 +179,7 @@ if ( ! function_exists( 'fma_maybe_redirect_legacy_oauth_to_react_ui' ) ) {
 			}
 		}
 
-		if ( ! $should_redirect && ! empty( $config['disconnected_param'] ) && isset( $_GET[ $config['disconnected_param'] ] ) && '1' === sanitize_text_field( wp_unslash( $_GET[ $config['disconnected_param'] ] ) ) ) {
+		if ( ! $should_redirect && ! empty( $config['disconnected_param'] ) && isset( $_GET[ $config['disconnected_param'] ] ) && '1' === sanitize_text_field( wp_unslash( $_GET[ $config['disconnected_param'] ] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only request data; capability or connector auth applies.
 			$args[ $config['disconnected_param'] ] = '1';
 			$should_redirect                       = true;
 		}
@@ -207,18 +209,18 @@ if ( ! function_exists( 'fma_maybe_handle_onedrive_site_oauth_callback' ) ) {
 		if ( is_admin() || wp_doing_ajax() || wp_doing_cron() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
 			return;
 		}
-		if ( empty( $_GET['code'] ) || ! is_user_logged_in() || ! current_user_can( 'manage_options' ) ) {
+		if ( empty( $_GET['code'] ) || ! is_user_logged_in() || ! current_user_can( 'manage_options' ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only request data; capability or connector auth applies.
 			return;
 		}
 
-		$state = isset( $_GET['state'] ) ? wp_unslash( $_GET['state'] ) : '';
+		$state = isset( $_GET['state'] ) ? sanitize_text_field( wp_unslash( $_GET['state'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only request data; capability or connector auth applies.
 		$state = is_string( $state ) ? rawurldecode( $state ) : '';
 		// Only OneDrive — Dropbox/Google also use #/extension/* as state on site_url.
 		if ( ! is_string( $state ) || false === stripos( $state, 'onedrive' ) ) {
 			return;
 		}
 
-		$code = sanitize_text_field( wp_unslash( $_GET['code'] ) );
+		$code = sanitize_text_field( wp_unslash( $_GET['code'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only request data; capability or connector auth applies.
 		if ( '' === $code ) {
 			return;
 		}

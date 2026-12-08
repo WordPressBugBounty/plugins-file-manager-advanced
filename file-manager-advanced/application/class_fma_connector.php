@@ -3,6 +3,10 @@
  * @package: File Manager Advanced
  * @Class: fma_connector
  */
+defined( 'ABSPATH' ) || exit;
+
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals -- Legacy class_fma_* connector; public API.
+
 if ( class_exists( 'class_fma_connector' ) ) {
 	return;
 }
@@ -15,8 +19,12 @@ class class_fma_connector {
 			wp_raise_memory_limit( 'admin' );
 		}
 
+		// Always silence PHP 8.2+ vendor deprecation/HTML noise for this AJAX response.
+		// Library files are not edited; Free helper (not Pro-only) must run here.
 		$afmp_restore_deprecations = null;
-		if ( function_exists( 'afmp_suppress_vendor_deprecation_notices' ) ) {
+		if ( function_exists( 'fma_suppress_connector_php_noise' ) ) {
+			$afmp_restore_deprecations = fma_suppress_connector_php_noise();
+		} elseif ( function_exists( 'afmp_suppress_vendor_deprecation_notices' ) ) {
 			$afmp_restore_deprecations = afmp_suppress_vendor_deprecation_notices();
 		}
 
@@ -28,40 +36,42 @@ class class_fma_connector {
 			$settings = get_option( 'fmaoptions' );
 			$is_admin = class_fma_permissions::has_unrestricted_filesystem_access();
 
-			// Administrators keep Public Root Path / ABSPATH (unchanged behaviour).
-			$path = ABSPATH;
-			$url  = site_url();
+			// Resolve configured Web Root to an absolute path (admins).
+			$configured = class_fma_permissions::resolve_configured_public_root( $settings );
+			$path       = isset( $configured['path'] ) ? $configured['path'] : ABSPATH;
 
-			if ( isset( $settings['public_path'] ) && ! empty( $settings['public_path'] ) ) {
-				$path = $settings['public_path'];
-			}
-
-			if ( isset( $settings['public_url'] ) && ! empty( $settings['public_url'] ) ) {
-				$url = $settings['public_url'];
-			}
-
-			// Non-admins are sandboxed according to resolve_restricted_root.
+			// Non-admins are sandboxed to the same Web Root when set, otherwise uploads.
 			if ( ! $is_admin ) {
 				$restricted = class_fma_permissions::resolve_restricted_root(
 					isset( $settings['public_path'] ) ? $settings['public_path'] : '',
-					isset( $settings['public_url'] ) ? $settings['public_url'] : ''
+					isset( $settings['public_url'] ) ? $settings['public_url'] : '',
+					$settings
 				);
 				$path = $restricted['path'];
-				$url  = $restricted['url'];
 			}
 
-			// Keep elFinder file links valid when an old/default URL was saved.
-			$root_path = untrailingslashit( wp_normalize_path( $path ) );
-			$base_path = untrailingslashit( wp_normalize_path( ABSPATH ) );
-			$root_is_inside_site = $root_path === $base_path || 0 === strpos( $root_path . '/', trailingslashit( $base_path ) );
-
-			if ( $root_is_inside_site ) {
-				$root_relative_path = ltrim( substr( $root_path, strlen( $base_path ) ), '/' );
-				$url = '' === $root_relative_path ? site_url() : trailingslashit( site_url() ) . $root_relative_path;
+			$path_real = realpath( $path );
+			if ( $path_real ) {
+				$path = wp_normalize_path( $path_real );
+			} else {
+				$path = wp_normalize_path( untrailingslashit( (string) $path ) );
 			}
 
-			if ( isset( $settings['hide_path'] ) && ( $settings['hide_path'] == '1' ) ) {
-				$url = '';
+			$url = function_exists( 'fma_resolve_local_volume_url' )
+				? fma_resolve_local_volume_url( $settings, $path )
+				: trailingslashit( site_url() );
+
+			$tmb_dirname = function_exists( 'fma_local_volume_tmb_dirname' ) ? fma_local_volume_tmb_dirname() : 'fma-thumbnails';
+			$thumb_root  = array(
+				'driver'  => 'fma_local_filesystem',
+				'path'    => $path,
+				'URL'     => $url,
+				'tmbPath' => $tmb_dirname,
+				'tmbSize' => 128,
+				'tmbURL'  => '',
+			);
+			if ( function_exists( 'fma_apply_local_volume_thumbnail_options' ) ) {
+				fma_apply_local_volume_thumbnail_options( $thumb_root, $path, $url );
 			}
 
 			if ( ! function_exists( 'elFinderAutoloader' ) ) {
@@ -76,43 +86,80 @@ class class_fma_connector {
 			if ( defined( 'FMAFILEPATH' ) ) {
 				require_once FMAFILEPATH . 'application/class_fma_local_filesystem.php';
 			} else {
-				require_once dirname( __FILE__ ) . '/class_fma_local_filesystem.php';
+				require_once __DIR__ . '/class_fma_local_filesystem.php';
 			}
 
-			if ( isset( $settings['enable_trash'] ) && ( $settings['enable_trash'] == '1' ) ) {
+			$trash_enabled_setting = isset( $settings['enable_trash'] ) && absint( $settings['enable_trash'] ) === 1;
+			$trash_ready           = $trash_enabled_setting ? fma_ensure_trash_storage_dir() : false;
+			if ( $trash_ready ) {
+				$trash_path = trailingslashit( fma_get_trash_storage_path() );
+				$trash_tmb  = $trash_path . '.tmb/';
+				$trash_attributes = array(
+					array(
+						'pattern' => '/.tmb/',
+						'read'    => false,
+						'write'   => false,
+						'hidden'  => true,
+						'locked'  => false,
+					),
+					array(
+						'pattern' => '/.quarantine/',
+						'read'    => false,
+						'write'   => false,
+						'hidden'  => true,
+						'locked'  => false,
+					),
+					array(
+						'pattern' => '/.gitkeep/',
+						'read'    => false,
+						'write'   => false,
+						'hidden'  => true,
+						'locked'  => false,
+					),
+					array(
+						'pattern' => '/\.fma-trash-meta\.json/',
+						'read'    => false,
+						'write'   => false,
+						'hidden'  => true,
+						'locked'  => false,
+					),
+					// Root-only private-storage access guards (not user-trashed files deeper in the tree).
+					array(
+						'pattern' => '/^\/\.htaccess$/',
+						'read'    => false,
+						'write'   => false,
+						'hidden'  => true,
+						'locked'  => true,
+					),
+					array(
+						'pattern' => '/^\/index\.php$/',
+						'read'    => false,
+						'write'   => false,
+						'hidden'  => true,
+						'locked'  => true,
+					),
+					array(
+						'pattern' => '/^\/web\.config$/',
+						'read'    => false,
+						'write'   => false,
+						'hidden'  => true,
+						'locked'  => true,
+					),
+				);
+				// Do not apply main-volume restricted patterns to Trash: they lock .php/.js/.css/.html
+				// writes and block non-admins from moving those files into trash (errTrash / AFM editor QA).
 				$trash   = array(
 					'id'            => '1',
 					'driver'        => 'Trash',
-					'path'          => FMAFILEPATH . 'application/library/files/.trash/',
-					'tmbURL'        => site_url() . '/application/library/files/.trash/.tmb/',
+					'path'          => $trash_path,
+					'tmbPath'       => $trash_tmb,
+					'tmbURL'        => '',
 					'winHashFix'    => DIRECTORY_SEPARATOR !== '/', // to make hash same to Linux one on windows too
 					'uploadDeny'    => array( '' ),                // Recomend the same settings as the original volume that uses the trash
-					'uploadAllow'   => array( 'all' ),// Same as above
+					'uploadAllow'   => array( 'all' ), // Same as above
 					'uploadOrder'   => array( 'deny', 'allow' ),      // Same as above
-					'accessControl' => 'access',                    // Same as above
-					'attributes'    => array(
-						array(
-							'pattern' => '/.tmb/',
-							'read'    => false,
-							'write'   => false,
-							'hidden'  => true,
-							'locked'  => false,
-						),
-						array(
-							'pattern' => '/.quarantine/',
-							'read'    => false,
-							'write'   => false,
-							'hidden'  => true,
-							'locked'  => false,
-						),
-						array(
-							'pattern' => '/.gitkeep/',
-							'read'    => false,
-							'write'   => false,
-							'hidden'  => true,
-							'locked'  => false,
-						),
-					),
+					'accessControl' => 'fma_trash_volume_access',
+					'attributes'    => $trash_attributes,
 				);
 				$trash_f = 't1_Lw';
 			} else {
@@ -128,7 +175,7 @@ class class_fma_connector {
 				'locked'  => false,
 			);
 
-			if ( isset( $settings['enable_htaccess'] ) && ! empty( $settings['enable_htaccess'] ) && $settings['enable_htaccess'] == '1' ) {
+			if ( isset( $settings['enable_htaccess'] ) && absint( $settings['enable_htaccess'] ) === 1 ) {
 				$hide_htaccess = array(
 					'pattern' => '/.htaccess/',
 					'read'    => true,
@@ -147,27 +194,59 @@ class class_fma_connector {
 
 			// restricting max upload size
 			$max_upload_size = isset( $settings['upload_max_size'] ) ? $settings['upload_max_size'] : '0';
+			$url_auth_rev      = defined( 'FMA_VERSION' ) ? FMA_VERSION . '-url-auth-4' : 'url-auth-4';
+
+			// Writable temp for cloud onetime URLs / zipdl / remote archive (AFM-1096 Open+Download).
+			$fma_common_tmp = '';
+			if ( function_exists( 'wp_upload_dir' ) ) {
+				$uploads = wp_upload_dir();
+				if ( empty( $uploads['error'] ) && ! empty( $uploads['basedir'] ) ) {
+					$candidate = trailingslashit( $uploads['basedir'] ) . 'afm-tmp';
+					if ( wp_mkdir_p( $candidate ) && is_writable( $candidate ) ) {
+						$fma_common_tmp = $candidate;
+					}
+				}
+			}
+			if ( '' === $fma_common_tmp ) {
+				$sys_tmp = function_exists( 'sys_get_temp_dir' ) ? sys_get_temp_dir() : '';
+				if ( is_string( $sys_tmp ) && '' !== $sys_tmp && is_writable( $sys_tmp ) ) {
+					$fma_common_tmp = $sys_tmp;
+				}
+			}
 
 			$opts = array(
-				'roots' => array(
+				'commonTempPath' => $fma_common_tmp,
+				'roots'          => array(
 					// Items volume
 					array(
 						'driver'        => 'fma_local_filesystem',           // custom driver with content search support
 						'path'          => $path,                 // path to files (REQUIRED)
 						'URL'           => $url, // URL to files (REQUIRED)
+						'rootRev'       => $url_auth_rev,
+						'tmbPath'       => $thumb_root['tmbPath'],
+						'tmbSize'       => $thumb_root['tmbSize'],
+						'tmbURL'        => $thumb_root['tmbURL'],
 						'trashHash'     => $trash_f,                     // elFinder's hash of trash folder
 						'winHashFix'    => DIRECTORY_SEPARATOR !== '/', // to make hash same to Linux one on windows too
 						'uploadDeny'    => $is_admin ? array( 'all' ) : class_fma_permissions::get_restricted_upload_deny_mimes(),
-						'uploadAllow'   => $allowUpload,// Mimetype `image` and `text/plain` allowed to upload
+						'uploadAllow'   => $allowUpload, // Mimetype `image` and `text/plain` allowed to upload
 						'uploadOrder'   => $is_admin ? array( 'deny', 'allow' ) : array( 'allow', 'deny' ),
 						'disabled'      => array( 'help', 'preference' ),
-						'accessControl' => 'access',
+						'accessControl' => 'fma_elfinder_default_volume_access',
 						'acceptedName'  => $is_admin ? '' : 'afm_plugin_file_validName',
 						'uploadMaxSize' => $max_upload_size,
 						'searchTimeout' => 300,
+						'imgLib'        => 'auto',
 						'attributes'    => array(
 							array(
-								'pattern' => '/.tmb/',
+								'pattern' => '/\.tmb/',
+								'read'    => false,
+								'write'   => false,
+								'hidden'  => true,
+								'locked'  => false,
+							),
+							array(
+								'pattern' => '/' . preg_quote( $tmb_dirname, '/' ) . '/',
 								'read'    => false,
 								'write'   => false,
 								'hidden'  => true,
@@ -195,6 +274,13 @@ class class_fma_connector {
 				),
 			);
 
+			if ( isset( $thumb_root['tmbFbSelf'] ) ) {
+				$opts['roots'][0]['tmbFbSelf'] = $thumb_root['tmbFbSelf'];
+			}
+			if ( isset( $thumb_root['dirUrlOwn'] ) ) {
+				$opts['roots'][0]['dirUrlOwn'] = $thumb_root['dirUrlOwn'];
+			}
+
 			if ( ! $is_admin ) {
 				$opts['roots'][0]['attributes'] = array_merge(
 					$opts['roots'][0]['attributes'],
@@ -208,6 +294,17 @@ class class_fma_connector {
 				$opts['bind']['archive.pre'] = array( $this, 'on_archive_command' );
 				$opts['bind']['rm.pre']      = array( $this, 'on_rm_command' );
 				$opts['bind']['rename.pre']  = array( $this, 'on_rename_command' );
+				$opts['bind']['open.pre']    = array( $this, 'on_open_command' );
+				$opts['bind']['restore.pre'] = array( $this, 'on_paste_restore_command' );
+			}
+
+			$opts['bind']['paste.pre'] = array(
+				array( $this, 'on_trash_move_capture_sources_pre' ),
+				array( $this, 'on_trash_move_paste_destination_fixup' ),
+				array( $this, 'on_trash_restore_paste_fixup' ),
+			);
+			if ( ! $is_admin ) {
+				$opts['bind']['paste.pre'][] = array( $this, 'on_paste_restore_command' );
 			}
 
 			// SVG sanitiser + post-write policy for every command that can create/change files
@@ -223,6 +320,7 @@ class class_fma_connector {
 			}
 			// Cache invalidation for commands not covered by write handlers above.
 			$opts['bind']['rm mkfile archive'] = array( $this, 'on_storage_cache_invalidate' );
+			$opts['bind']['rm'][]              = array( $this, 'on_trash_rm_meta' );
 
 			$opts = apply_filters( 'fma__opts_override', $opts );
 			foreach ( $opts['roots'] as &$root ) {
@@ -275,6 +373,84 @@ class class_fma_connector {
 	}
 
 	/**
+	 * Deny elFinder access to the shared Trash volume for sandboxed users (AFMIS-343).
+	 *
+	 * @return array|null
+	 */
+	private function elfinder_access_denied_result() {
+		return array(
+			'preventexec' => true,
+			'results'     => array(
+				'error' => array( elFinder::ERROR_ACCESS_DENIED ),
+			),
+		);
+	}
+
+	/**
+	 * Deny access to another user's trashed items (AFMIS-343 / AFM-1051).
+	 *
+	 * @param array       $args     Command arguments.
+	 * @param object|null $elfinder elFinder instance.
+	 * @return bool
+	 */
+	private function restricted_user_targets_trash_hash( $args, $elfinder = null ) {
+		if ( empty( $args['target'] ) || ! function_exists( 'fma_elfinder_hash_is_trash_volume' ) ) {
+			return false;
+		}
+		if ( ! fma_elfinder_hash_is_trash_volume( $args['target'] ) ) {
+			return false;
+		}
+		return function_exists( 'fma_trash_should_deny_hash_access' )
+			&& fma_trash_should_deny_hash_access( $args['target'], $elfinder );
+	}
+
+	/**
+	 * Block open/browse of Trash for restricted users (crafted hash requests).
+	 */
+	public function on_open_command( $cmd, &$args, $elfinder, $volume ) {
+		if ( $this->restricted_user_targets_trash_hash( $args, $elfinder ) ) {
+			return $this->elfinder_access_denied_result();
+		}
+	}
+
+	/**
+	 * Block paste/restore from Trash for restricted users.
+	 */
+	public function on_paste_restore_command( $cmd, &$args, $elfinder, $volume ) {
+		if ( function_exists( 'fma_trash_should_deny_trash_source_operation' )
+			&& fma_trash_should_deny_trash_source_operation( $cmd, $args, $elfinder ) ) {
+			return $this->elfinder_access_denied_result();
+		}
+	}
+
+	/**
+	 * Restore trashed items to their original directory (AFM-1051).
+	 *
+	 * @param string $cmd      elFinder command.
+	 * @param array  $args     Command args.
+	 * @param object $elfinder elFinder instance.
+	 * @return void
+	 */
+	public function on_trash_move_capture_sources_pre( $cmd, &$args, $elfinder, $volume ) {
+		if ( function_exists( 'fma_trash_capture_move_sources_before_paste' ) ) {
+			fma_trash_capture_move_sources_before_paste( $cmd, $args, $elfinder, $volume );
+		}
+	}
+
+	public function on_trash_move_paste_destination_fixup( $cmd, &$args, $elfinder, $volume ) {
+		if ( function_exists( 'fma_trash_fixup_paste_into_trash_destination' ) ) {
+			fma_trash_fixup_paste_into_trash_destination( $cmd, $args, $elfinder, $volume );
+		}
+	}
+
+	public function on_trash_restore_paste_fixup( $cmd, &$args, $elfinder, $volume ) {
+		unset( $volume );
+		if ( function_exists( 'fma_trash_fixup_restore_paste_destination' ) ) {
+			fma_trash_fixup_restore_paste_destination( $cmd, $args, $elfinder );
+		}
+	}
+
+	/**
 	 * Block restricted overwrite operations for non-administrator users.
 	 */
 	public function on_put_command( $cmd, &$args, $elfinder, $volume ) {
@@ -295,6 +471,53 @@ class class_fma_connector {
 				),
 			);
 		}
+
+		if ( $this->should_reject_empty_put_over_existing_file( $args, $file, $volume ) ) {
+			return array(
+				'preventexec' => true,
+				'results'     => array(
+					'error' => array(
+						elFinder::ERROR_SAVE,
+						$file['name'],
+						__(
+							'Refusing to save empty content over an existing file. Reload the editor or verify file encoding (UTF-8 recommended).',
+							'file-manager-advanced'
+						),
+					),
+				),
+			);
+		}
+	}
+
+	/**
+	 * Prevent editor/put from truncating a non-empty file to 0 bytes (AFMIS-345).
+	 *
+	 * @param array              $args   Put command arguments.
+	 * @param array              $file   elFinder file stat.
+	 * @param elFinderVolumeDriver $volume Volume instance.
+	 * @return bool True when put must be blocked.
+	 */
+	private function should_reject_empty_put_over_existing_file( $args, $file, $volume ) {
+		if ( ! isset( $args['content'] ) || ! is_string( $args['content'] ) ) {
+			return false;
+		}
+		if ( '' !== $args['content'] ) {
+			return false;
+		}
+		// elFinder scheme/hash payloads are not plain empty text saves.
+		if ( 0 === strncmp( $args['content'], "\0", 1 ) ) {
+			return false;
+		}
+
+		$size = isset( $file['size'] ) ? (int) $file['size'] : 0;
+		if ( $size <= 0 && ! empty( $file['hash'] ) && method_exists( $volume, 'getPath' ) ) {
+			$path = $volume->getPath( $file['hash'] );
+			if ( $path && is_file( $path ) ) {
+				$size = (int) filesize( $path );
+			}
+		}
+
+		return $size > 0;
 	}
 
 	/**
@@ -303,6 +526,10 @@ class class_fma_connector {
 	public function on_get_command( $cmd, &$args, $elfinder, $volume ) {
 		if ( empty( $args['target'] ) || ! $volume ) {
 			return;
+		}
+
+		if ( $this->restricted_user_targets_trash_hash( $args, $elfinder ) ) {
+			return $this->elfinder_access_denied_result();
 		}
 
 		$file = $volume->file( $args['target'] );
@@ -327,6 +554,10 @@ class class_fma_connector {
 	public function on_file_command( $cmd, &$args, $elfinder, $volume ) {
 		if ( empty( $args['target'] ) || ! $volume ) {
 			return;
+		}
+
+		if ( $this->restricted_user_targets_trash_hash( $args, $elfinder ) ) {
+			return $this->elfinder_access_denied_result();
 		}
 
 		$file = $volume->file( $args['target'] );
@@ -418,16 +649,29 @@ class class_fma_connector {
 					),
 				);
 			}
-			if ( ! empty( $file['mime'] ) && 'directory' === $file['mime'] && method_exists( $volume, 'closest' ) ) {
-				// Only block folders that contain hidden restricted children, not locked-visible PHP.
-				$hidden = $volume->closest( $target, 'hidden', true );
-				if ( $hidden ) {
-					return array(
-						'preventexec' => true,
-						'results'     => array(
-							'error' => array( elFinder::ERROR_PERM_DENIED ),
-						),
-					);
+			if ( ! empty( $file['mime'] ) && 'directory' === $file['mime'] ) {
+				if ( method_exists( $volume, 'closest' ) ) {
+					// Only block folders that contain hidden restricted children, not locked-visible PHP.
+					$hidden = $volume->closest( $target, 'hidden', true );
+					if ( $hidden ) {
+						return array(
+							'preventexec' => true,
+							'results'     => array(
+								'error' => array( elFinder::ERROR_PERM_DENIED ),
+							),
+						);
+					}
+				}
+				if ( $volume instanceof elFinderVolumefma_local_filesystem ) {
+					$abs_dir = $volume->fma_absolute_path_from_hash( $target );
+					if ( $abs_dir && class_fma_permissions::directory_contains_blocked_archive_member( $abs_dir ) ) {
+						return array(
+							'preventexec' => true,
+							'results'     => array(
+								'error' => array( elFinder::ERROR_PERM_DENIED ),
+							),
+						);
+					}
 				}
 			}
 		}
@@ -471,7 +715,7 @@ class class_fma_connector {
 	/**
 	 * Block renaming to a restricted filename for non-administrators.
 	 */
-	public function on_rename_command( $cmd, &$args, $elfinder, $volume ) {
+	public function on_rename_command( $cmd, &$args, $unused_elfinder, $unused_volume ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- Required callback signature.
 		if ( empty( $args['name'] ) ) {
 			return;
 		}
@@ -544,14 +788,53 @@ class class_fma_connector {
 	public function on_files_written_event( $cmd, &$result, $args, $elfinder, $volume = null ) {
 		$this->invalidate_storage_usage_cache();
 
+		if ( function_exists( 'fma_trash_record_paste_into_trash' ) ) {
+			fma_trash_record_paste_into_trash( $result, $args, $volume, $elfinder );
+		}
+		if ( function_exists( 'fma_trash_attach_restore_open_hash_to_result' ) ) {
+			fma_trash_attach_restore_open_hash_to_result( $cmd, $result, $args, $elfinder );
+		}
+
+		// Trash is a quarantine area — do not run upload/write filename sweeps on items landing there.
+		if ( function_exists( 'fma_is_trash_volume_instance' ) && fma_is_trash_volume_instance( $volume ) ) {
+			return;
+		}
+
 		if ( empty( $result['added'] ) || ! is_array( $result['added'] ) || ! $volume ) {
 			return;
 		}
 
 		$is_admin = class_fma_permissions::has_unrestricted_filesystem_access();
+
+		// Cloud volumes (OneDrive/Drive/etc.): recursive scandir after paste/duplicate
+		// hammers remote APIs and can surface false errors (AFM-1088). Only walk local FS.
+		$is_local_volume = ( $volume instanceof elFinderVolumeLocalFileSystem )
+			|| ( class_exists( 'fma_local_filesystem', false ) && $volume instanceof fma_local_filesystem );
+		if ( ! $is_local_volume ) {
+			if ( $is_admin ) {
+				return;
+			}
+			// Restricted users: still enforce filename policy on top-level added items only.
+			foreach ( $result['added'] as $file ) {
+				if ( empty( $file['name'] ) || empty( $file['hash'] ) ) {
+					continue;
+				}
+				if ( ! empty( $file['mime'] ) && 'directory' === $file['mime'] ) {
+					continue;
+				}
+				if ( ! class_fma_permissions::is_restricted_write_filename_allowed( $file['name'] ) ) {
+					$this->remove_volume_file( $file, $volume );
+				}
+			}
+			return;
+		}
+
 		$written  = $this->collect_written_file_stats( $result['added'], $volume );
-		// AFM-989: duplicate/paste may copy existing visible PHP; do not delete those copies.
-		$allow_php_copy = in_array( $cmd, array( 'duplicate', 'paste' ), true );
+		$from_trash = function_exists( 'fma_elfinder_request_sources_include_trash' )
+			? fma_elfinder_request_sources_include_trash( $cmd, $args )
+			: false;
+		// AFM-989: duplicate/paste may copy existing visible PHP within the sandbox — never from Trash (AFMIS-343).
+		$allow_php_copy = in_array( $cmd, array( 'duplicate', 'paste' ), true ) && ! $from_trash;
 
 		foreach ( $written as $file ) {
 			if ( empty( $file['name'] ) || empty( $file['hash'] ) ) {
@@ -602,8 +885,24 @@ class class_fma_connector {
 	/**
 	 * Invalidate dashboard storage stats after file manager changes.
 	 */
-	public function on_storage_cache_invalidate( $cmd, &$args, $elfinder, $volume ) {
+	public function on_storage_cache_invalidate( $unused_cmd, &$unused_args, $unused_elfinder, $unused_volume ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- Required callback signature.
 		$this->invalidate_storage_usage_cache();
+	}
+
+	/**
+	 * Drop trash metadata when items are permanently removed from Trash.
+	 *
+	 * @param string $cmd      elFinder command.
+	 * @param array  $result   Command result.
+	 * @param array  $args     Command args.
+	 * @param object $elfinder elFinder instance.
+	 * @param object $volume   Volume instance.
+	 */
+	public function on_trash_rm_meta( $cmd, &$result, $args, $elfinder, $volume = null ) {
+		if ( 'rm' !== $cmd || ! function_exists( 'fma_trash_purge_meta_for_removed' ) ) {
+			return;
+		}
+		fma_trash_purge_meta_for_removed( $result, $volume, $elfinder );
 	}
 
 	/**
@@ -630,6 +929,29 @@ class class_fma_connector {
 	}
 
 	/**
+	 * Text/code files that must not be SVG-sanitized based on content sniff alone (AFMIS-345).
+	 *
+	 * @param array $file elFinder file stat.
+	 * @return bool
+	 */
+	private function is_non_svg_sanitizer_text_file( $file ) {
+		$name = isset( $file['name'] ) ? (string) $file['name'] : '';
+		if ( '' !== $name && preg_match( '/\.(?:php\d?|phtml|js|mjs|cjs|css|json|xml|txt|md|htaccess)$/i', $name ) ) {
+			return true;
+		}
+
+		$mime = isset( $file['mime'] ) ? (string) $file['mime'] : '';
+		if ( '' === $mime ) {
+			return false;
+		}
+
+		return (bool) preg_match(
+			'#^(?:text/x-php|application/x-php|text/javascript|application/javascript|application/json|text/css|text/html|text/plain)#i',
+			$mime
+		);
+	}
+
+	/**
 	 * Decide if SVG sanitiser should run (name/MIME or content sniff).
 	 *
 	 * @param array       $file         elFinder file stat.
@@ -638,6 +960,11 @@ class class_fma_connector {
 	 * @return bool
 	 */
 	private function should_sanitize_as_svg( $file, $volume, $content_hint = null ) {
+		// PHP (and similar) sources may contain inline SVG markup — never treat them as SVG documents (AFMIS-345).
+		if ( $this->is_non_svg_sanitizer_text_file( $file ) ) {
+			return false;
+		}
+
 		if ( $this->is_svg_file_stat( $file ) ) {
 			return true;
 		}
@@ -703,10 +1030,10 @@ class class_fma_connector {
 			$odd_nulls  = 0;
 			for ( $i = 0; $i < $sample_len; $i += 2 ) {
 				if ( "\0" === $content[ $i ] ) {
-					$even_nulls++;
+					++$even_nulls;
 				}
 				if ( $i + 1 < $sample_len && "\0" === $content[ $i + 1 ] ) {
-					$odd_nulls++;
+					++$odd_nulls;
 				}
 			}
 
@@ -734,7 +1061,7 @@ class class_fma_connector {
 
 		// Handle gzip / svgz (magic bytes \x1f\x8b).
 		if ( 0 === strncmp( $content, "\x1f\x8b", 2 ) && function_exists( 'gzdecode' ) ) {
-			$decompressed = @gzdecode( $content );
+			$decompressed = @gzdecode( $content ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Non-fatal failure is intentionally ignored.
 			if ( false !== $decompressed && is_string( $decompressed ) ) {
 				$content = $decompressed;
 			}
@@ -745,15 +1072,15 @@ class class_fma_connector {
 		if ( 'UTF-8-BOM' === $encoding ) {
 			$content = substr( $content, 3 );
 		} elseif ( 'UTF-32LE-BOM' === $encoding && function_exists( 'mb_convert_encoding' ) ) {
-			$content = (string) @mb_convert_encoding( substr( $content, 4 ), 'UTF-8', 'UTF-32LE' );
+			$content = (string) @mb_convert_encoding( substr( $content, 4 ), 'UTF-8', 'UTF-32LE' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Non-fatal failure is intentionally ignored.
 		} elseif ( 'UTF-32BE-BOM' === $encoding && function_exists( 'mb_convert_encoding' ) ) {
-			$content = (string) @mb_convert_encoding( substr( $content, 4 ), 'UTF-8', 'UTF-32BE' );
+			$content = (string) @mb_convert_encoding( substr( $content, 4 ), 'UTF-8', 'UTF-32BE' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Non-fatal failure is intentionally ignored.
 		} elseif ( 'UTF-16LE-BOM' === $encoding && function_exists( 'mb_convert_encoding' ) ) {
-			$content = (string) @mb_convert_encoding( substr( $content, 2 ), 'UTF-8', 'UTF-16LE' );
+			$content = (string) @mb_convert_encoding( substr( $content, 2 ), 'UTF-8', 'UTF-16LE' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Non-fatal failure is intentionally ignored.
 		} elseif ( 'UTF-16BE-BOM' === $encoding && function_exists( 'mb_convert_encoding' ) ) {
-			$content = (string) @mb_convert_encoding( substr( $content, 2 ), 'UTF-8', 'UTF-16BE' );
+			$content = (string) @mb_convert_encoding( substr( $content, 2 ), 'UTF-8', 'UTF-16BE' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Non-fatal failure is intentionally ignored.
 		} elseif ( ( 'UTF-16LE' === $encoding || 'UTF-16BE' === $encoding ) && function_exists( 'mb_convert_encoding' ) ) {
-			$content = (string) @mb_convert_encoding( $content, 'UTF-8', $encoding );
+			$content = (string) @mb_convert_encoding( $content, 'UTF-8', $encoding ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Non-fatal failure is intentionally ignored.
 		}
 
 		return is_string( $content ) ? $content : '';
@@ -803,7 +1130,7 @@ class class_fma_connector {
 
 		$previous = libxml_use_internal_errors( true );
 
-		$dom = new DOMDocument();
+		$dom    = new DOMDocument();
 		$loaded = $dom->loadXML(
 			$content,
 			LIBXML_NONET | LIBXML_COMPACT
@@ -876,25 +1203,25 @@ class class_fma_connector {
 	 * @return bool
 	 */
 	private function stream_scan_file_for_svg( $path ) {
-		$fh = @fopen( $path, 'rb' );
+		$fh = @fopen( $path, 'rb' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Binary chunked scan; WP_Filesystem lacks streaming fread.
 		if ( ! $fh ) {
 			return false;
 		}
 
-		$header = fread( $fh, 8192 );
+		$header = fread( $fh, 8192 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Binary chunked scan.
 		if ( false === $header || '' === $header ) {
-			fclose( $fh );
+			fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Binary chunked scan.
 			return false;
 		}
 
 		// Check if it's gzip (svgz)
 		if ( 0 === strncmp( $header, "\x1f\x8b", 2 ) ) {
-			fclose( $fh );
-			$content = @file_get_contents( $path );
+			fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Binary chunked scan.
+			$content = @file_get_contents( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Non-fatal failure is intentionally ignored.
 			return $this->file_content_looks_like_svg( $content );
 		}
 
-		$encoding = $this->detect_content_encoding( $header );
+		$encoding    = $this->detect_content_encoding( $header );
 		$mb_encoding = null;
 		if ( false !== strpos( (string) $encoding, 'UTF-16LE' ) ) {
 			$mb_encoding = 'UTF-16LE';
@@ -911,7 +1238,7 @@ class class_fma_connector {
 		$chunk_size = 524288; // 512 KB
 
 		while ( ! feof( $fh ) ) {
-			$chunk = fread( $fh, $chunk_size );
+			$chunk = fread( $fh, $chunk_size ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Binary chunked scan.
 			if ( false === $chunk || '' === $chunk ) {
 				break;
 			}
@@ -920,19 +1247,19 @@ class class_fma_connector {
 			$overlap = strlen( $chunk ) > 1024 ? substr( $chunk, -1024 ) : $chunk;
 
 			if ( null !== $mb_encoding && function_exists( 'mb_convert_encoding' ) ) {
-				$converted = @mb_convert_encoding( $data, 'UTF-8', $mb_encoding );
+				$converted = @mb_convert_encoding( $data, 'UTF-8', $mb_encoding ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Non-fatal failure is intentionally ignored.
 				if ( false !== $converted && is_string( $converted ) ) {
 					$data = $converted;
 				}
 			}
 
 			if ( $this->unparsed_content_may_be_svg( $data ) ) {
-				fclose( $fh );
+				fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Binary chunked scan.
 				return true;
 			}
 		}
 
-		fclose( $fh );
+		fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Binary chunked scan.
 		return false;
 	}
 
@@ -964,12 +1291,12 @@ class class_fma_connector {
 			return is_string( $content ) ? $content : '';
 		}
 
-		$fh = fopen( $path, 'rb' );
+		$fh = fopen( $path, 'rb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Capped binary read for SVG detection.
 		if ( ! $fh ) {
 			return '';
 		}
-		$content = fread( $fh, $max_bytes );
-		fclose( $fh );
+		$content = fread( $fh, $max_bytes ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Capped binary read for SVG detection.
+		fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Capped binary read for SVG detection.
 
 		return is_string( $content ) ? $content : '';
 	}
@@ -1055,13 +1382,15 @@ class class_fma_connector {
 		if ( method_exists( $volume, 'getPath' ) ) {
 			$path = $volume->getPath( $file['hash'] );
 			if ( $path && is_file( $path ) ) {
-				@unlink( $path );
+				@unlink( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.unlink_unlink -- Best-effort cleanup after volume rm failure.
 			}
 		}
 	}
 
 	private function sanitize_svg_file_content( $uploaded_file, $volume ) {
-		require_once FMAFILEPATH . 'application/svg-sanitizer/includes/autoload.php';
+		if ( function_exists( 'fma_load_svg_sanitizer' ) ) {
+			fma_load_svg_sanitizer();
+		}
 		if ( empty( $uploaded_file['hash'] ) || ! method_exists( $volume, 'getPath' ) ) {
 			return;
 		}
@@ -1081,7 +1410,7 @@ class class_fma_connector {
 
 		$content_to_sanitize = $raw_content;
 		if ( $is_gzipped && function_exists( 'gzdecode' ) ) {
-			$decompressed = @gzdecode( $raw_content );
+			$decompressed = @gzdecode( $raw_content ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Non-fatal failure is intentionally ignored.
 			if ( false !== $decompressed && is_string( $decompressed ) ) {
 				$content_to_sanitize = $decompressed;
 			}
@@ -1093,9 +1422,14 @@ class class_fma_connector {
 		$svg_sanitizer = new enshrined\svgSanitize\Sanitizer();
 		$sanitized     = $svg_sanitizer->sanitize( $content_to_sanitize );
 
-		// Sanitiser returns false or empty on hard failure — never leave the original XSS payload.
+		// Sanitiser returns false or empty on hard failure — for real SVG assets, fail closed (XSS).
 		if ( false === $sanitized || null === $sanitized ) {
 			$sanitized = '';
+		}
+
+		// Never overwrite a non-empty file with empty output when the file is not a declared SVG asset (AFMIS-345).
+		if ( '' === $sanitized && '' !== $content_to_sanitize && ! $this->is_svg_file_stat( $uploaded_file ) ) {
+			return;
 		}
 
 		if ( $is_gzipped && function_exists( 'gzencode' ) && '' !== $sanitized ) {
@@ -1109,17 +1443,17 @@ class class_fma_connector {
 	 * Intercept search command to handle content search tag parameter
 	 * This hook is called before the search command executes
 	 */
-	public function on_search_command( $cmd, &$args, $elfinder, $volume ) {
+	public function on_search_command( $cmd, &$args, $unused_elfinder, $unused_volume ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- Required callback signature.
 		if ( $cmd !== 'search' ) {
 			return;
 		}
 
 		// Recover dropped keys (e.g. PHP max_input_vars on huge mimes[] payloads).
-		if ( ( ! isset( $args['type'] ) || $args['type'] === '' ) && isset( $_POST['type'] ) && ! is_array( $_POST['type'] ) ) {
-			$args['type'] = sanitize_text_field( wp_unslash( $_POST['type'] ) );
+		if ( ( ! isset( $args['type'] ) || $args['type'] === '' ) && isset( $_POST['type'] ) && ! is_array( $_POST['type'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- elFinder connector validates _fmakey.
+			$args['type'] = sanitize_text_field( wp_unslash( $_POST['type'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- elFinder connector validates _fmakey.
 		}
-		if ( ( ! isset( $args['q'] ) || $args['q'] === '' ) && isset( $_POST['q'] ) && is_string( $_POST['q'] ) ) {
-			$args['q'] = wp_unslash( $_POST['q'] );
+		if ( ( ! isset( $args['q'] ) || $args['q'] === '' ) && isset( $_POST['q'] ) && is_string( $_POST['q'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- elFinder connector validates _fmakey; search string must remain raw.
+			$args['q'] = wp_unslash( $_POST['q'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- elFinder connector validates _fmakey; search query must remain raw.
 		}
 
 		$type = isset( $args['type'] ) ? (string) $args['type'] : '';
@@ -1172,15 +1506,31 @@ class class_fma_connector {
 		}
 
 		$integration_identifiers = array(
-			'dropbox'      => array( 'driver' => 'Dropbox2' ),
-			'googledrive'  => array( 'driver' => 'GoogleDrive' ),
-			'onedrive'     => array( 'driver' => 'OneDrive' ),
-			'amazonses'    => array( 'driver' => 'AwsS3Flysystem', 'csscls' => 'amazons3-icon' ),
+			'dropbox'      => array( 'driver' => 'AFMDropbox2', 'alt_driver' => 'Dropbox2' ),
+			'googledrive'  => array( 'driver' => 'AFMGoogleDrive', 'alt_driver' => 'GoogleDrive' ),
+			'onedrive'     => array( 'driver' => 'AFMOneDrive', 'alt_driver' => 'OneDrive' ),
+			'amazons3'     => array(
+				'driver' => 'AwsS3Flysystem',
+				'csscls' => 'amazons3-icon',
+			),
 			'github'       => array( 'driver' => 'GitHub' ),
-			'googlecloud'  => array( 'driver' => 'AFMGoogleCloud', 'csscls' => 'googlecloud-icon', 'alt_driver' => 'Flysystem' ),
-			'pcloud'       => array( 'driver' => 'Flysystem', 'icon_contains' => 'pcloud' ),
-			'cloudflarer2' => array( 'driver' => 'AwsS3Flysystem', 'csscls' => 'cloudflarer2-icon' ),
-			'wasabi'       => array( 'driver' => 'AwsS3Flysystem', 'csscls' => 'wasabi-icon' ),
+			'googlecloud'  => array(
+				'driver'     => 'AFMGoogleCloud',
+				'csscls'     => 'googlecloud-icon',
+				'alt_driver' => 'Flysystem',
+			),
+			'pcloud'       => array(
+				'driver'        => 'Flysystem',
+				'icon_contains' => 'pcloud',
+			),
+			'cloudflarer2' => array(
+				'driver' => 'AwsS3Flysystem',
+				'csscls' => 'cloudflarer2-icon',
+			),
+			'wasabi'       => array(
+				'driver' => 'AwsS3Flysystem',
+				'csscls' => 'wasabi-icon',
+			),
 		);
 
 		$filtered_roots = array();
@@ -1235,6 +1585,7 @@ class class_fma_connector {
 /**
  * Hook to fix invalid and malicious files
  */
+// phpcs:ignore Universal.Files.SeparateFunctionsFromOO.Mixed -- elFinder validName hook registered beside connector class.
 function afm_plugin_file_validName( $name ) {
 
 	if ( ! empty( $name ) ) {
@@ -1251,10 +1602,10 @@ function afm_plugin_file_validName( $name ) {
 
 		$lower_name = strtolower( $name );
 		$cmd        = '';
-		if ( isset( $_REQUEST['cmd'] ) ) {
-			$cmd = sanitize_text_field( wp_unslash( $_REQUEST['cmd'] ) );
-		} elseif ( isset( $_POST['cmd'] ) ) {
-			$cmd = sanitize_text_field( wp_unslash( $_POST['cmd'] ) );
+		if ( isset( $_REQUEST['cmd'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- elFinder connector validates _fmakey.
+			$cmd = sanitize_text_field( wp_unslash( $_REQUEST['cmd'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only request data; capability or connector auth applies.
+		} elseif ( isset( $_POST['cmd'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- elFinder connector or settings flow validates separately.
+			$cmd = sanitize_text_field( wp_unslash( $_POST['cmd'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- elFinder connector validates _fmakey.
 		}
 
 		// AFM-995 / AFM-989: archive always appends a safe archive extension server-side.
@@ -1292,10 +1643,10 @@ function afm_plugin_file_validName( $name ) {
 
 	return false;
 }
-function access( $attr, $path, $data, $volume, $isDir, $relpath ) {
+function fma_elfinder_default_volume_access( $attr, $path, $data, $volume, $isDir, $relpath ) {
 	$basename = basename( $path );
 	//skipping htaccess
-	if ( $basename == '.htaccess' ) {
+	if ( $basename === '.htaccess' ) {
 		return null;
 	} else {
 		// Check display_dot_files setting
@@ -1305,9 +1656,9 @@ function access( $attr, $path, $data, $volume, $isDir, $relpath ) {
 		// If display_dot_files is 1 (hide dot files), hide them
 		// If display_dot_files is 0 (show dot files), allow them
 		if ( $basename[0] === '.' && strlen( $relpath ) !== 1 ) {
-			if ( $display_dot_files == 1 ) {
+			if ( $display_dot_files === 1 ) {
 				// Hide dot files: set read+write to false
-				return ! ( $attr == 'read' || $attr == 'write' );
+				return ! ( $attr === 'read' || $attr === 'write' );
 			} else {
 				// Show dot files: allow access
 				return null;

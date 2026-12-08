@@ -1,11 +1,12 @@
 import React from 'react';
+import { __ } from '../i18n';
 
 export default function DocumentationPanel() {
   return (
     <div className="afm-tab-panel">
       <div className="wrap" style={{ background: '#fff', padding: '30px', maxWidth: '1200px', margin: '0 auto' }}>
-        <h1 style={{ fontSize: '28px', fontWeight: 600, color: '#0f172a', marginBottom: '10px' }}>Documentation</h1>
-        <p style={{ fontSize: '16px', color: '#666', marginBottom: '30px' }}>Everything you need to know about Advanced File Manager. Browse our guides and examples to get started.</p>
+        <h1 style={{ fontSize: '28px', fontWeight: 600, color: '#0f172a', marginBottom: '10px' }}>{__( 'Documentation', 'file-manager-advanced' )}</h1>
+        <p style={{ fontSize: '16px', color: '#666', marginBottom: '30px' }}>{__( 'Everything you need to know about Advanced File Manager. Browse our guides and examples to get started.', 'file-manager-advanced' )}</p>
         
         {/* Documentation Preview Grid */}
         <div style={{
@@ -37,15 +38,15 @@ export default function DocumentationPanel() {
                 <line x1="16" y1="17" x2="8" y2="17"></line>
                 <polyline points="10 9 9 9 8 9"></polyline>
               </svg>
-              <h3 style={{ fontSize: '18px', fontWeight: 600, color: '#0f172a', margin: 0 }}>Getting Started</h3>
+              <h3 style={{ fontSize: '18px', fontWeight: 600, color: '#0f172a', margin: 0 }}>{__( 'Getting Started', 'file-manager-advanced' )}</h3>
             </div>
-            <p style={{ fontSize: '14px', color: '#666', marginBottom: '12px', fontWeight: 500 }}>2 Topics</p>
+            <p style={{ fontSize: '14px', color: '#666', marginBottom: '12px', fontWeight: 500 }}>{__( '2 Topics', 'file-manager-advanced' )}</p>
             <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 16px 0' }}>
               <li style={{ fontSize: '14px', color: '#666', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: '#3F6972' }}>&gt;</span> Installation
+                <span style={{ color: '#3F6972' }}>&gt;</span> {__( 'Installation', 'file-manager-advanced' )}
               </li>
               <li style={{ fontSize: '14px', color: '#666', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: '#3F6972' }}>&gt;</span> Settings
+                <span style={{ color: '#3F6972' }}>&gt;</span> {__( 'Settings', 'file-manager-advanced' )}
               </li>
             </ul>
             <a
@@ -68,7 +69,7 @@ export default function DocumentationPanel() {
                 e.currentTarget.style.textDecoration = 'none';
               }}
             >
-              View More
+              {__( 'View More', 'file-manager-advanced' )}
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <polyline points="9 18 15 12 9 6"></polyline>
               </svg>
@@ -98,24 +99,24 @@ export default function DocumentationPanel() {
                 <line x1="16" y1="17" x2="8" y2="17"></line>
                 <polyline points="10 9 9 9 8 9"></polyline>
               </svg>
-              <h3 style={{ fontSize: '18px', fontWeight: 600, color: '#0f172a', margin: 0 }}>Shortcodes</h3>
+              <h3 style={{ fontSize: '18px', fontWeight: 600, color: '#0f172a', margin: 0 }}>{__( 'Shortcodes', 'file-manager-advanced' )}</h3>
             </div>
-            <p style={{ fontSize: '14px', color: '#666', marginBottom: '12px', fontWeight: 500 }}>5 Topics</p>
+            <p style={{ fontSize: '14px', color: '#666', marginBottom: '12px', fontWeight: 500 }}>{__( '5 Topics', 'file-manager-advanced' )}</p>
             <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 16px 0' }}>
               <li style={{ fontSize: '14px', color: '#666', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: '#3F6972' }}>&gt;</span> Logged In Users
+                <span style={{ color: '#3F6972' }}>&gt;</span> {__( 'Logged In Users', 'file-manager-advanced' )}
               </li>
               <li style={{ fontSize: '14px', color: '#666', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: '#3F6972' }}>&gt;</span> Non Logged in Users
+                <span style={{ color: '#3F6972' }}>&gt;</span> {__( 'Non Logged in Users', 'file-manager-advanced' )}
               </li>
               <li style={{ fontSize: '14px', color: '#666', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: '#3F6972' }}>&gt;</span> User Roles
+                <span style={{ color: '#3F6972' }}>&gt;</span> {__( 'User Roles', 'file-manager-advanced' )}
               </li>
               <li style={{ fontSize: '14px', color: '#666', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: '#3F6972' }}>&gt;</span> Users
+                <span style={{ color: '#3F6972' }}>&gt;</span> {__( 'Users', 'file-manager-advanced' )}
               </li>
               <li style={{ fontSize: '14px', color: '#666', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: '#3F6972' }}>&gt;</span> Multiple Shortcodes
+                <span style={{ color: '#3F6972' }}>&gt;</span> {__( 'Multiple Shortcodes', 'file-manager-advanced' )}
               </li>
             </ul>
             <a
@@ -138,7 +139,7 @@ export default function DocumentationPanel() {
                 e.currentTarget.style.textDecoration = 'none';
               }}
             >
-              View More
+              {__( 'View More', 'file-manager-advanced' )}
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <polyline points="9 18 15 12 9 6"></polyline>
               </svg>
@@ -168,21 +169,21 @@ export default function DocumentationPanel() {
                 <line x1="16" y1="17" x2="8" y2="17"></line>
                 <polyline points="10 9 9 9 8 9"></polyline>
               </svg>
-              <h3 style={{ fontSize: '18px', fontWeight: 600, color: '#0f172a', margin: 0 }}>Shortcode Parameters</h3>
+              <h3 style={{ fontSize: '18px', fontWeight: 600, color: '#0f172a', margin: 0 }}>{__( 'Shortcode Parameters', 'file-manager-advanced' )}</h3>
             </div>
-            <p style={{ fontSize: '14px', color: '#666', marginBottom: '12px', fontWeight: 500 }}>4 Topics</p>
+            <p style={{ fontSize: '14px', color: '#666', marginBottom: '12px', fontWeight: 500 }}>{__( '4 Topics', 'file-manager-advanced' )}</p>
             <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 16px 0' }}>
               <li style={{ fontSize: '14px', color: '#666', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: '#3F6972' }}>&gt;</span> List of Parameters
+                <span style={{ color: '#3F6972' }}>&gt;</span> {__( 'List of Parameters', 'file-manager-advanced' )}
               </li>
               <li style={{ fontSize: '14px', color: '#666', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: '#3F6972' }}>&gt;</span> Themes
+                <span style={{ color: '#3F6972' }}>&gt;</span> {__( 'Themes', 'file-manager-advanced' )}
               </li>
               <li style={{ fontSize: '14px', color: '#666', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: '#3F6972' }}>&gt;</span> Languages
+                <span style={{ color: '#3F6972' }}>&gt;</span> {__( 'Languages', 'file-manager-advanced' )}
               </li>
               <li style={{ fontSize: '14px', color: '#666', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: '#3F6972' }}>&gt;</span> Operations
+                <span style={{ color: '#3F6972' }}>&gt;</span> {__( 'Operations', 'file-manager-advanced' )}
               </li>
             </ul>
             <a
@@ -205,7 +206,7 @@ export default function DocumentationPanel() {
                 e.currentTarget.style.textDecoration = 'none';
               }}
             >
-              View More
+              {__( 'View More', 'file-manager-advanced' )}
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <polyline points="9 18 15 12 9 6"></polyline>
               </svg>
@@ -235,21 +236,21 @@ export default function DocumentationPanel() {
                 <line x1="16" y1="17" x2="8" y2="17"></line>
                 <polyline points="10 9 9 9 8 9"></polyline>
               </svg>
-              <h3 style={{ fontSize: '18px', fontWeight: 600, color: '#0f172a', margin: 0 }}>Advanced Functionality</h3>
+              <h3 style={{ fontSize: '18px', fontWeight: 600, color: '#0f172a', margin: 0 }}>{__( 'Advanced Functionality', 'file-manager-advanced' )}</h3>
             </div>
-            <p style={{ fontSize: '14px', color: '#666', marginBottom: '12px', fontWeight: 500 }}>4 Topics</p>
+            <p style={{ fontSize: '14px', color: '#666', marginBottom: '12px', fontWeight: 500 }}>{__( '4 Topics', 'file-manager-advanced' )}</p>
             <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 16px 0' }}>
               <li style={{ fontSize: '14px', color: '#666', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: '#3F6972' }}>&gt;</span> Adminer (Data Manager)
+                <span style={{ color: '#3F6972' }}>&gt;</span> {__( 'Adminer (Data Manager)', 'file-manager-advanced' )}
               </li>
               <li style={{ fontSize: '14px', color: '#666', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: '#3F6972' }}>&gt;</span> Gutenberg Block Support
+                <span style={{ color: '#3F6972' }}>&gt;</span> {__( 'Gutenberg Block Support', 'file-manager-advanced' )}
               </li>
               <li style={{ fontSize: '14px', color: '#666', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: '#3F6972' }}>&gt;</span> Email Notifications
+                <span style={{ color: '#3F6972' }}>&gt;</span> {__( 'Email Notifications', 'file-manager-advanced' )}
               </li>
               <li style={{ fontSize: '14px', color: '#666', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: '#3F6972' }}>&gt;</span> Slack Notifications
+                <span style={{ color: '#3F6972' }}>&gt;</span> {__( 'Slack Notifications', 'file-manager-advanced' )}
               </li>
             </ul>
             <a
@@ -272,7 +273,7 @@ export default function DocumentationPanel() {
                 e.currentTarget.style.textDecoration = 'none';
               }}
             >
-              View More
+              {__( 'View More', 'file-manager-advanced' )}
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <polyline points="9 18 15 12 9 6"></polyline>
               </svg>
@@ -302,9 +303,9 @@ export default function DocumentationPanel() {
                 <line x1="16" y1="17" x2="8" y2="17"></line>
                 <polyline points="10 9 9 9 8 9"></polyline>
               </svg>
-              <h3 style={{ fontSize: '18px', fontWeight: 600, color: '#0f172a', margin: 0 }}>Integrations</h3>
+              <h3 style={{ fontSize: '18px', fontWeight: 600, color: '#0f172a', margin: 0 }}>{__( 'Integrations', 'file-manager-advanced' )}</h3>
             </div>
-            <p style={{ fontSize: '14px', color: '#666', marginBottom: '12px', fontWeight: 500 }}>8 Topics</p>
+            <p style={{ fontSize: '14px', color: '#666', marginBottom: '12px', fontWeight: 500 }}>{__( '8 Topics', 'file-manager-advanced' )}</p>
             <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 16px 0' }}>
               <li style={{ fontSize: '14px', color: '#666', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span style={{ color: '#3F6972' }}>&gt;</span> Dropbox
@@ -342,7 +343,7 @@ export default function DocumentationPanel() {
                 e.currentTarget.style.textDecoration = 'none';
               }}
             >
-              View More
+              {__( 'View More', 'file-manager-advanced' )}
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <polyline points="9 18 15 12 9 6"></polyline>
               </svg>
@@ -375,8 +376,8 @@ export default function DocumentationPanel() {
             </svg>
           </div>
           <div style={{ flex: 1 }}>
-            <h3 style={{ fontSize: '20px', fontWeight: 600, color: '#0f172a', marginBottom: '8px' }}>Need More Help?</h3>
-            <p style={{ fontSize: '14px', color: '#666', margin: 0, lineHeight: '1.6' }}>Explore our complete documentation library for detailed guides, tutorials, and best practices.</p>
+            <h3 style={{ fontSize: '20px', fontWeight: 600, color: '#0f172a', marginBottom: '8px' }}>{__( 'Need More Help?', 'file-manager-advanced' )}</h3>
+            <p style={{ fontSize: '14px', color: '#666', margin: 0, lineHeight: '1.6' }}>{__( 'Explore our complete documentation library for detailed guides, tutorials, and best practices.', 'file-manager-advanced' )}</p>
           </div>
           <div style={{ display: 'flex', gap: '12px', flexShrink: 0 }}>
             <a
@@ -408,7 +409,7 @@ export default function DocumentationPanel() {
                 <polyline points="15 3 21 3 21 9"></polyline>
                 <line x1="10" y1="14" x2="21" y2="3"></line>
               </svg>
-              View All Docs
+              {__( 'View All Docs', 'file-manager-advanced' )}
             </a>
             <a
               href="https://objectsws.atlassian.net/servicedesk/customer/portal/37"
@@ -438,7 +439,7 @@ export default function DocumentationPanel() {
                 <circle cx="12" cy="12" r="10"></circle>
                 <polyline points="12 6 12 12 16 14"></polyline>
               </svg>
-              Get Support
+              {__( 'Get Support', 'file-manager-advanced' )}
             </a>
           </div>
         </div>

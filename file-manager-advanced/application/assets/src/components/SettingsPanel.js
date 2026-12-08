@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect } from 'react';
 import { isFeatureAvailable } from '../utils/planFeatures';
 import { getApiRoot } from '../utils/api';
+import { __ } from '../i18n';
 
 function getShellAsset(filename) {
   const base =
@@ -23,6 +24,11 @@ function SelectChevron() {
   );
 }
 
+const PUBLIC_ROOT_LOCATION_OPTIONS = {
+  inside: __( 'Inside WordPress (under site root)', 'file-manager-advanced' ),
+  outside: __( 'Outside WordPress (absolute server path)', 'file-manager-advanced' ),
+};
+
 export default function SettingsPanel() {
   const root = getApiRoot();
   const nonce = window.wpApiSettings?.nonce || window.afmReact?.nonce || '';
@@ -37,17 +43,21 @@ export default function SettingsPanel() {
   const [subTab, setSubTab] = useState('general-settings');
   const [formValues, setFormValues] = useState({});
   const [publicPathSuffix, setPublicPathSuffix] = useState('');
+  const [publicPathOutside, setPublicPathOutside] = useState('');
+  const [publicPathType, setPublicPathType] = useState('inside');
   const [publicUrl, setPublicUrl] = useState('');
   const [showThemeDropdown, setShowThemeDropdown] = useState(false);
   const [showLocaleDropdown, setShowLocaleDropdown] = useState(false);
   const [showCmThemeDropdown, setShowCmThemeDropdown] = useState(false);
   const [showRolesDropdown, setShowRolesDropdown] = useState(false);
+  const [showPublicPathTypeDropdown, setShowPublicPathTypeDropdown] = useState(false);
   const [selectedRoles, setSelectedRoles] = useState(['administrator']);
   const [integrationsStatus, setIntegrationsStatus] = useState({});
 
   const hasPro = window.afmReact?.hasPro || false;
   const currentPlan = window.afmReact?.currentPlan || 'free';
   const pricingUrl = window.afmReact?.pricingUrl || 'https://advancedfilemanager.com/pricing/';
+  const canManageBlocks = hasPro && currentPlan === 'business';
 
   // Check plan-based feature availability
   const advanceThemesAvailable = isFeatureAvailable('advance_themes', currentPlan, hasPro);
@@ -274,7 +284,6 @@ export default function SettingsPanel() {
   // Fetch settings data
   useEffect(() => {
     if (!root || !nonce) {
-      console.warn('AFM Settings: Missing API root or nonce');
       return;
     }
     setTimeout(() => {
@@ -286,25 +295,13 @@ export default function SettingsPanel() {
         fetch(`${root}file-manager-advanced/v1/integrations-status`, {
           credentials: 'same-origin',
           headers: { 'X-WP-Nonce': nonce }
-        }).catch(() => null)
+        })
       ])
-        .then(async ([settingsRes, integrationsRes]) => {
-          if (!settingsRes || !settingsRes.ok) {
-            throw new Error('Failed to fetch settings');
-          }
-
-          const settingsData = await settingsRes.json();
-          let integrationsData = null;
-
-          if (integrationsRes && integrationsRes.ok) {
-            try {
-              integrationsData = await integrationsRes.json();
-            } catch (e) {
-              integrationsData = null;
-            }
-          }
-
-          return [settingsData, integrationsData];
+        .then(([settingsRes, integrationsRes]) => {
+          return Promise.all([
+            settingsRes.ok ? settingsRes.json() : Promise.reject('Failed to fetch settings'),
+            integrationsRes.ok ? integrationsRes.json() : Promise.reject('Failed to fetch integrations')
+          ]);
         })
         .then(([settingsData, integrationsData]) => {
           setData(settingsData);
@@ -330,8 +327,12 @@ export default function SettingsPanel() {
             const initialSuffix = settingsData.public_path_suffix !== undefined
               ? settingsData.public_path_suffix
               : (s.public_path || '');
-            const initialPublicUrl = settingsData.public_url || s.public_url || settingsData.url || '';
+            const initialPublicUrl = (s.public_url && String(s.public_url).trim())
+              ? s.public_url
+              : (settingsData.public_url || settingsData.url || '');
             setPublicPathSuffix(initialSuffix);
+            setPublicPathType(settingsData.public_path_type || 'inside');
+            setPublicPathOutside(settingsData.public_path_outside || '');
             setPublicUrl(initialPublicUrl);
           }
           setLoading(false);
@@ -347,6 +348,10 @@ export default function SettingsPanel() {
   const handlePublicPathChange = (e) => {
     const pathVal = e.target.value;
     setPublicPathSuffix(pathVal);
+
+    if (publicPathType !== 'inside') {
+      return;
+    }
 
     const siteUrl = (data?.site_url || data?.url || window.location.origin).replace(/\/+$/, '');
     const cleanSuffix = pathVal.trim().replace(/^[\\\/]+|[\\\/]+$/g, '').replace(/\.\./g, '');
@@ -370,7 +375,7 @@ export default function SettingsPanel() {
     submitData['fma_user_role'] = userRoles;
 
     // Handle text inputs
-    const textInputs = ['fma_theme', 'fma_locale', 'public_path', 'public_url', 'upload_max_size', 'fma_upload_allow', 'fma_cm_theme'];
+    const textInputs = ['fma_theme', 'fma_locale', 'upload_max_size', 'fma_upload_allow', 'fma_cm_theme'];
     textInputs.forEach(key => {
       const input = e.target.querySelector(`input[name="${key}"], select[name="${key}"], textarea[name="${key}"]`);
       if (input) {
@@ -385,7 +390,6 @@ export default function SettingsPanel() {
       // For fma_debug_enabled, always use formValues if available
       if (key === 'fma_debug_enabled' && formValues.hasOwnProperty('fma_debug_enabled')) {
         submitData[key] = (formValues.fma_debug_enabled === '1' || formValues.fma_debug_enabled === true) ? '1' : '0';
-        console.log('AFM Debug: Using formValues for fma_debug_enabled:', submitData[key], 'formValues:', formValues.fma_debug_enabled);
       } else if (formValues.hasOwnProperty(key)) {
         // First check formValues (for controlled components)
         submitData[key] = (formValues[key] === '1' || formValues[key] === true) ? '1' : '0';
@@ -394,9 +398,6 @@ export default function SettingsPanel() {
         const input = e.target.querySelector(`input[name="${key}"]`);
         if (input) {
           submitData[key] = input.checked ? '1' : '0';
-          if (key === 'fma_debug_enabled') {
-            console.log('AFM Debug: Using DOM for fma_debug_enabled:', submitData[key], 'checked:', input.checked);
-          }
         }
         // If input not found in DOM, don't include it in submitData
         // Backend will preserve existing value if field is not provided
@@ -412,8 +413,17 @@ export default function SettingsPanel() {
       submitData['display_ui_options'] = displayUiOptions;
     }
 
+    submitData.public_path_type = publicPathType;
+    submitData.public_url = publicUrl;
+    if (publicPathType === 'outside') {
+      submitData.public_path_outside = publicPathOutside;
+      submitData.public_path = '';
+    } else {
+      submitData.public_path = publicPathSuffix;
+    }
+
     // Blocked integrations — only on General Settings tab
-    if (subTab === 'general-settings') {
+    if (subTab === 'general-settings' && canManageBlocks) {
       const blockedIntegrations = [];
       e.target.querySelectorAll('input[name="blocked_integrations[]"]:checked').forEach(cb => {
         blockedIntegrations.push(cb.value);
@@ -422,7 +432,6 @@ export default function SettingsPanel() {
     }
 
     // Debug: Log submitData to see what's being sent
-    console.log('AFM Settings: Submitting data:', submitData);
 
     fetch(`${root}file-manager-advanced/v1/settings`, {
       method: 'POST',
@@ -436,9 +445,8 @@ export default function SettingsPanel() {
       .then(r => r.json())
       .then(res => {
         setSaving(false);
-        console.log('AFM Settings: Save response:', res);
         if (res.success) {
-          setMessage({ type: 'success', text: res.message || 'Settings saved successfully.' });
+          setMessage({ type: 'success', text: res.message || __( 'Settings saved successfully.', 'file-manager-advanced' ) });
           // Check if display_ui_options changed before updating state
           const oldUiOptions = data?.settings?.display_ui_options || [];
           const newUiOptions = res.settings?.display_ui_options || [];
@@ -470,6 +478,8 @@ export default function SettingsPanel() {
             settings: res.settings,
             public_root_path: res.public_root_path || prev?.public_root_path,
             public_path_suffix: res.public_path_suffix !== undefined ? res.public_path_suffix : prev?.public_path_suffix,
+            public_path_type: res.public_path_type || prev?.public_path_type,
+            public_path_outside: res.public_path_outside !== undefined ? res.public_path_outside : prev?.public_path_outside,
             public_url: res.public_url || res.settings?.public_url || prev?.public_url,
             url: res.url || prev?.url,
             site_url: res.site_url || prev?.site_url,
@@ -477,12 +487,18 @@ export default function SettingsPanel() {
           if (res.public_path_suffix !== undefined) {
             setPublicPathSuffix(res.public_path_suffix);
           }
-          if (res.public_url) {
-            setPublicUrl(res.public_url);
+          if (res.public_path_type) {
+            setPublicPathType(res.public_path_type);
+          }
+          if (res.public_path_outside !== undefined) {
+            setPublicPathOutside(res.public_path_outside);
+          }
+          const savedPublicUrl = res.settings?.public_url ?? res.public_url;
+          if (savedPublicUrl !== undefined && savedPublicUrl !== null) {
+            setPublicUrl(savedPublicUrl);
           }
           // Update formValues with saved settings to keep them in sync
           if (res.settings) {
-            console.log('AFM Settings: Updating formValues with saved settings:', res.settings);
             setFormValues(prev => {
               const updated = {
                 ...prev,
@@ -493,7 +509,6 @@ export default function SettingsPanel() {
                 upload_max_size: res.settings.upload_max_size || '0',
                 fma_upload_allow: res.settings.fma_upload_allow || 'all'
               };
-              console.log('AFM Settings: Updated formValues:', updated);
               return updated;
             });
 
@@ -513,14 +528,14 @@ export default function SettingsPanel() {
             }
           }
         } else {
-          setMessage({ type: 'error', text: res.message || 'Failed to save settings.' });
+          setMessage({ type: 'error', text: res.message || __( 'Failed to save settings.', 'file-manager-advanced' ) });
         }
         setTimeout(() => setMessage(null), 5000);
       })
       .catch(err => {
         console.error('AFM Settings save error:', err);
         setSaving(false);
-        setMessage({ type: 'error', text: 'Failed to save settings. Please try again.' });
+        setMessage({ type: 'error', text: __( 'Failed to save settings. Please try again.', 'file-manager-advanced' ) });
         setTimeout(() => setMessage(null), 5000);
       });
   };
@@ -529,8 +544,8 @@ export default function SettingsPanel() {
     return (
       <div className="afm-settings-shell">
         <div className="afm-settings-subnav" aria-hidden="true">
-          <span className="afm-settings-subnav__tab is-active">General</span>
-          <span className="afm-settings-subnav__tab">Advanced</span>
+          <span className="afm-settings-subnav__tab is-active">{__( 'General', 'file-manager-advanced' )}</span>
+          <span className="afm-settings-subnav__tab">{__( 'Advanced', 'file-manager-advanced' )}</span>
         </div>
         <div className="afm-settings-body">
           <div className="afm-settings-card">
@@ -561,7 +576,7 @@ export default function SettingsPanel() {
       <div className="afm-settings-shell">
         <div className="afm-settings-body">
           <div className="afm-settings-card">
-            <p>Failed to load settings.</p>
+            <p>{__( 'Failed to load settings.', 'file-manager-advanced' )}</p>
           </div>
         </div>
       </div>
@@ -573,6 +588,15 @@ export default function SettingsPanel() {
   const locales = data.locales || {};
   const themes = data.themes || {};
   const cm_themes = data.cm_themes || [];
+  const visibleThemeEntries = Object.entries(themes).filter(([, theme]) => hasPro || !theme.pro);
+  const visibleThemes = Object.fromEntries(visibleThemeEntries);
+  const selectedThemeRaw = formValues.fma_theme || s.fma_theme || 'light';
+  const selectedTheme = (!hasPro && themes[selectedThemeRaw]?.pro) ? 'light' : selectedThemeRaw;
+  const visibleCmThemes = cm_themes.filter(theme => hasPro || !theme.pro);
+  const selectedCmThemeRaw = formValues.fma_cm_theme || s.fma_cm_theme || 'default';
+  const selectedCmTheme = visibleCmThemes.some(theme => theme.title === selectedCmThemeRaw)
+    ? selectedCmThemeRaw
+    : (visibleCmThemes[0]?.title || 'default');
   const ui_options = data.ui_options || [];
 
   const switchSettingsSubTab = (next) => {
@@ -591,7 +615,7 @@ export default function SettingsPanel() {
 
   return (
     <div className="afm-settings-shell">
-      <nav className="afm-settings-subnav" aria-label="Settings sections">
+      <nav className="afm-settings-subnav" aria-label={__( 'Settings sections', 'file-manager-advanced' )}>
         <a
           href="#/settings/general-settings"
           onClick={(e) => {
@@ -600,7 +624,7 @@ export default function SettingsPanel() {
           }}
           className={`afm-settings-subnav__tab${subTab === 'general-settings' ? ' is-active' : ''}`}
         >
-          General
+          {__( 'General', 'file-manager-advanced' )}
         </a>
         <a
           href="#/settings/advanced-settings"
@@ -610,7 +634,7 @@ export default function SettingsPanel() {
           }}
           className={`afm-settings-subnav__tab${subTab === 'advanced-settings' ? ' is-active' : ''}`}
         >
-          Advanced
+          {__( 'Advanced', 'file-manager-advanced' )}
         </a>
       </nav>
 
@@ -627,7 +651,7 @@ export default function SettingsPanel() {
                 type="button"
                 className="afm-snackbar-close"
                 onClick={(e) => { e.preventDefault(); e.stopPropagation(); setMessage(null); }}
-                aria-label="Dismiss"
+                aria-label={__( 'Dismiss', 'file-manager-advanced' )}
               >
                 ×
               </button>
@@ -639,8 +663,8 @@ export default function SettingsPanel() {
             {/* Who can access File Manager? */}
             <div className="afm-form-field">
               <div className="afm-field-head">
-                <label className="afm-field-label">Who can access File Manager?</label>
-                <p className="afm-field-desc">Select which WordPress user roles can open Advanced File Manager.</p>
+                <label className="afm-field-label">{__( 'Who can access File Manager?', 'file-manager-advanced' )}</label>
+                <p className="afm-field-desc">{__( 'Select which WordPress user roles can open Advanced File Manager.', 'file-manager-advanced' )}</p>
               </div>
               <div className="afm-field-input">
                 <div className="afm-select">
@@ -652,12 +676,13 @@ export default function SettingsPanel() {
                       setShowThemeDropdown(false);
                       setShowLocaleDropdown(false);
                       setShowCmThemeDropdown(false);
+                      setShowPublicPathTypeDropdown(false);
                     }}
                     aria-expanded={showRolesDropdown}
                   >
                     <span className="afm-select__value">
                       {selectedRoles
-                        .map((k) => (k === 'administrator' ? 'Administrator' : ((roles[k] && roles[k].name) || k)))
+                        .map((k) => (k === 'administrator' ? __( 'Administrator', 'file-manager-advanced' ) : ((roles[k] && roles[k].name) || k)))
                         .join(', ')}
                     </span>
                     <SelectChevron />
@@ -668,7 +693,7 @@ export default function SettingsPanel() {
                       <div className="afm-select__menu" role="listbox">
                         <div className="afm-select__option afm-select__option--check is-disabled">
                           <input type="checkbox" id="afm-role-administrator" checked disabled readOnly />
-                          <label htmlFor="afm-role-administrator">Administrator</label>
+                          <label htmlFor="afm-role-administrator">{__( 'Administrator', 'file-manager-advanced' )}</label>
                         </div>
                         {Object.keys(roles).filter((k) => k !== 'administrator').map((k) => {
                           const checked = selectedRoles.indexOf(k) !== -1;
@@ -704,8 +729,8 @@ export default function SettingsPanel() {
             <div className="afm-form-field afm-form-field--check">
               <input type="checkbox" id="display_dot_files" name="display_dot_files" value="1" defaultChecked={s.display_dot_files == '1'} />
               <div className="afm-field-head">
-                <label className="afm-field-label" htmlFor="display_dot_files">Hide Dot Files</label>
-                <p className="afm-field-desc">Hide files and folders that start with a dot (.) from the file manager. Default: Disabled</p>
+                <label className="afm-field-label" htmlFor="display_dot_files">{__( 'Hide Dot Files', 'file-manager-advanced' )}</label>
+                <p className="afm-field-desc">{__( 'Hide files and folders that start with a dot (.) from the file manager. Default: Disabled', 'file-manager-advanced' )}</p>
               </div>
             </div>
 
@@ -713,14 +738,14 @@ export default function SettingsPanel() {
             <div className="afm-form-field afm-form-field--check">
               <input type="checkbox" id="hide_path" name="hide_path" value="1" defaultChecked={s.hide_path == '1'} />
               <div className="afm-field-head">
-                <label className="afm-field-label" htmlFor="hide_path">Hide File Path in Info Dialog?</label>
-                <p className="afm-field-desc">Hide real path of file in the Get Info dialog box. Default: Disabled</p>
+                <label className="afm-field-label" htmlFor="hide_path">{__( 'Hide File Path in Info Dialog?', 'file-manager-advanced' )}</label>
+                <p className="afm-field-desc">{__( 'Hide real path of file in the Get Info dialog box. Default: Disabled', 'file-manager-advanced' )}</p>
               </div>
             </div>
 
             {/* Maximum Upload Size */}
             <div className="afm-form-field">
-              <label className="afm-field-label" htmlFor="upload_max_size">Maximum Upload Size</label>
+              <label className="afm-field-label" htmlFor="upload_max_size">{__( 'Maximum Upload Size', 'file-manager-advanced' )}</label>
               <div className="afm-field-input">
                 <input
                   type="text"
@@ -731,14 +756,14 @@ export default function SettingsPanel() {
                   onChange={(e) => setFormValues(prev => ({ ...prev, upload_max_size: e.target.value }))}
                 />
                 <p className="afm-field-help">
-                  Maximum upload file size. This size is per files. Can be set as number with unit like 10M, 500K, 1G. 0 means unlimited upload.
+                  {__( 'Maximum upload file size. This size is per files. Can be set as number with unit like 10M, 500K, 1G. 0 means unlimited upload.', 'file-manager-advanced' )}
                 </p>
               </div>
             </div>
 
             {/* Mimetypes allowed to upload */}
             <div className="afm-form-field">
-              <label className="afm-field-label" htmlFor="fma_upload_allow">Mimetypes allowed to upload</label>
+              <label className="afm-field-label" htmlFor="fma_upload_allow">{__( 'Mimetypes allowed to upload', 'file-manager-advanced' )}</label>
               <div className="afm-field-input">
                 <textarea
                   id="fma_upload_allow"
@@ -749,101 +774,101 @@ export default function SettingsPanel() {
                   onChange={(e) => setFormValues(prev => ({ ...prev, fma_upload_allow: e.target.value }))}
                 />
                 <p className="afm-field-help">
-                  Enter MIME types allowed to upload, multiple comma(,) separated. Example: image/vnd.adobe.photoshop,image/png
+                  {__( 'Enter MIME types allowed to upload, multiple comma(,) separated. Example: image/vnd.adobe.photoshop,image/png', 'file-manager-advanced' )}
                 </p>
                 <p className="afm-field-help">
-                  Default: all{' '}
+                  {__( 'Default: all', 'file-manager-advanced' )}{' '}
                   <a
                     className="afm-field-link"
                     href="https://advancedfilemanager.com/advanced-file-manager-mime-types/"
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    MIME Types Help
+                    {__( 'MIME Types Help', 'file-manager-advanced' )}
                   </a>
                 </p>
               </div>
             </div>
 
-            {hasPro && (
-              <div className="afm-form-field">
-                <div className="afm-field-head">
-                  <label className="afm-field-label">Blocked Integrations</label>
-                  <p className="afm-field-desc">Select integrations to block. Blocked integrations will not appear in the file manager.</p>
-                </div>
-                <div className="afm-field-input">
-                    {(() => {
-                      const base = window.afmReact?.proImagesURL || '';
-                      const blockedIntegrations = s.blocked_integrations || [];
-                      const integrationsList = [
-                        { key: 'onedrive', name: 'OneDrive', img: base + 'onedrive.svg', dbKey: 'onedrive' },
-                        { key: 'googledrive', name: 'Google Drive', img: base + 'googledrive.svg', dbKey: 'googledrive' },
-                        { key: 'googlecloud', name: 'Google Cloud Storage', img: base + 'googlecloud.svg', dbKey: 'googlecloud' },
-                        { key: 'dropbox', name: 'Dropbox', img: base + 'dropbox.svg', dbKey: 'dropbox' },
-                        { key: 'amazonses', name: 'Amazon S3', img: base + 'amazons3.svg', dbKey: 'amazonses' },
-                        { key: 'pcloud', name: 'pCloud', img: base + 'pcloud.svg', dbKey: 'pcloud' },
-                        { key: 'cloudflarer2', name: 'Cloudflare R2', img: base + 'cloudflarer2.svg', dbKey: 'cloudflarer2' },
-                        { key: 'wasabi', name: 'Wasabi', img: base + 'wasabi.svg', dbKey: 'wasabi' }
-                      ];
+            {/* Blocked Integrations */}
+            {canManageBlocks && (
+            <div className="afm-form-field">
+              <div className="afm-field-head">
+                <label className="afm-field-label">{__( 'Blocked Integrations', 'file-manager-advanced' )}</label>
+                <p className="afm-field-desc">{__( 'Select integrations to block. Blocked integrations will not appear in the file manager.', 'file-manager-advanced' )}</p>
+              </div>
+              <div className="afm-field-input">
+                  {(() => {
+                    const base = window.afmReact?.proImagesURL || '';
+                    const blockedIntegrations = s.blocked_integrations || [];
+                    const integrationsList = [
+                      { key: 'onedrive', name: 'OneDrive', img: base + 'onedrive.svg', dbKey: 'onedrive' },
+                      { key: 'googledrive', name: 'Google Drive', img: base + 'googledrive.svg', dbKey: 'googledrive' },
+                      { key: 'googlecloud', name: 'Google Cloud Storage', img: base + 'googlecloud.svg', dbKey: 'googlecloud' },
+                      { key: 'dropbox', name: 'Dropbox', img: base + 'dropbox.svg', dbKey: 'dropbox' },
+                      { key: 'amazonses', name: 'Amazon S3', img: base + 'amazons3.svg', dbKey: 'amazonses' },
+                      { key: 'pcloud', name: 'pCloud', img: base + 'pcloud.svg', dbKey: 'pcloud' },
+                      { key: 'cloudflarer2', name: 'Cloudflare R2', img: base + 'cloudflarer2.svg', dbKey: 'cloudflarer2' },
+                      { key: 'wasabi', name: 'Wasabi', img: base + 'wasabi.svg', dbKey: 'wasabi' }
+                    ];
 
-                      const canManageBlocks = currentPlan === 'business';
-                      const connectedIntegrations = canManageBlocks
-                        ? integrationsList.filter(item => integrationsStatus[item.dbKey])
-                        : [];
+                    const connectedIntegrations = canManageBlocks
+                      ? integrationsList.filter(item => integrationsStatus[item.dbKey])
+                      : [];
 
-                      if (!canManageBlocks || connectedIntegrations.length === 0) {
-                        return (
-                          <div className="afm-integrations-empty">
-                            No connected integrations found.
-                          </div>
-                        );
-                      }
-
+                    if (!canManageBlocks || connectedIntegrations.length === 0) {
                       return (
-                        <div className="afm-integrations-grid">
-                          {connectedIntegrations.map(item => {
-                            const isBlocked = blockedIntegrations.includes(item.dbKey);
-                            const checkId = `afm-block-integration-${item.dbKey}`;
-                            return (
-                              <div
-                                key={item.key}
-                                className={`afm-integration-card${isBlocked ? ' is-blocked' : ''}`}
-                              >
-                                <label className="afm-integration-card__check" htmlFor={checkId}>
-                                  <input
-                                    id={checkId}
-                                    type="checkbox"
-                                    name="blocked_integrations[]"
-                                    value={item.dbKey}
-                                    defaultChecked={isBlocked}
-                                  />
-                                  <span className="screen-reader-text">Block {item.name}</span>
-                                </label>
-                                <div className="afm-integration-card__icon">
-                                  {item.img && (
-                                    <img
-                                      src={item.img}
-                                      alt=""
-                                      onError={(e) => {
-                                        e.target.style.display = 'none';
-                                      }}
-                                    />
-                                  )}
-                                </div>
-                                <div className="afm-integration-card__meta">
-                                  <span className="afm-integration-card__name">{item.name}</span>
-                                  <span className="afm-integration-card__status">
-                                    {isBlocked ? 'Blocked' : 'Connected'}
-                                  </span>
-                                </div>
-                              </div>
-                            );
-                          })}
+                        <div className="afm-integrations-empty">
+                          {__( 'No connected integrations found.', 'file-manager-advanced' )}
                         </div>
                       );
-                    })()}
-                </div>
+                    }
+
+                    return (
+                      <div className="afm-integrations-grid">
+                        {connectedIntegrations.map(item => {
+                          const isBlocked = blockedIntegrations.includes(item.dbKey);
+                          const checkId = `afm-block-integration-${item.dbKey}`;
+                          return (
+                            <div
+                              key={item.key}
+                              className={`afm-integration-card${isBlocked ? ' is-blocked' : ''}`}
+                            >
+                              <label className="afm-integration-card__check" htmlFor={checkId}>
+                                <input
+                                  id={checkId}
+                                  type="checkbox"
+                                  name="blocked_integrations[]"
+                                  value={item.dbKey}
+                                  defaultChecked={isBlocked}
+                                />
+                                <span className="screen-reader-text">Block {item.name}</span>
+                              </label>
+                              <div className="afm-integration-card__icon">
+                                {item.img && (
+                                  <img
+                                    src={item.img}
+                                    alt=""
+                                    onError={(e) => {
+                                      e.target.style.display = 'none';
+                                    }}
+                                  />
+                                )}
+                              </div>
+                              <div className="afm-integration-card__meta">
+                                <span className="afm-integration-card__name">{item.name}</span>
+                                <span className="afm-integration-card__status">
+                                  {isBlocked ? __( 'Blocked', 'file-manager-advanced' ) : __( 'Connected', 'file-manager-advanced' )}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
               </div>
+            </div>
             )}
 
             <p className="submit">
@@ -852,7 +877,7 @@ export default function SettingsPanel() {
                 name="submit"
                 id="submit"
                 className="button button-primary afm-teal-button"
-                value={saving ? 'Saving...' : 'Save Changes'}
+                value={saving ? __( 'Saving...', 'file-manager-advanced' ) : __( 'Save Changes', 'file-manager-advanced' )}
                 disabled={saving}
               />
             </p>
@@ -863,7 +888,7 @@ export default function SettingsPanel() {
           <form onSubmit={handleSubmit} className="afm-stacked-form">
             {/* Theme */}
             <div className="afm-form-field">
-              <label className="afm-field-label" htmlFor="fma_theme">Theme</label>
+              <label className="afm-field-label" htmlFor="fma_theme">{__( 'Theme', 'file-manager-advanced' )}</label>
               <div className="afm-field-input">
                 <div className="afm-select">
                   <button
@@ -874,11 +899,12 @@ export default function SettingsPanel() {
                       setShowLocaleDropdown(false);
                       setShowCmThemeDropdown(false);
                       setShowRolesDropdown(false);
+                      setShowPublicPathTypeDropdown(false);
                     }}
                     aria-expanded={showThemeDropdown}
                   >
                     <span className="afm-select__value">
-                      {themes[formValues.fma_theme || s.fma_theme || 'light']?.title || 'Light'}
+                      {visibleThemes[selectedTheme]?.title || 'Light'}
                     </span>
                     <SelectChevron />
                   </button>
@@ -886,12 +912,12 @@ export default function SettingsPanel() {
                     <>
                       <div className="afm-select__backdrop" onClick={() => setShowThemeDropdown(false)} />
                       <div className="afm-select__menu">
-                        {Object.keys(themes).map(k => {
-                          const theme = themes[k];
+                        {Object.keys(visibleThemes).map(k => {
+                          const theme = visibleThemes[k];
                           const isProTheme = theme.pro && !data.has_pro;
                           const isPlanRestricted = theme.pro && data.has_pro && !advanceThemesAvailable;
                           const disabled = isProTheme || isPlanRestricted;
-                          const isSelected = (formValues.fma_theme || s.fma_theme || 'light') === k;
+                          const isSelected = selectedTheme === k;
                           return (
                             <div
                               key={k}
@@ -931,17 +957,17 @@ export default function SettingsPanel() {
                       </div>
                     </>
                   )}
-                  <input type="hidden" name="fma_theme" value={formValues.fma_theme || s.fma_theme || 'light'} />
+                  <input type="hidden" name="fma_theme" value={selectedTheme} />
                 </div>
                 <p className="afm-field-help">
-                  Select file manager advanced theme. Default: Light
+                  {__( 'Select file manager advanced theme. Default: Light', 'file-manager-advanced' )}
                 </p>
               </div>
             </div>
 
             {/* Language Selection */}
             <div className="afm-form-field">
-              <label className="afm-field-label" htmlFor="fma_locale">Language</label>
+              <label className="afm-field-label" htmlFor="fma_locale">{__( 'Language', 'file-manager-advanced' )}</label>
               <div className="afm-field-input">
                 <div className="afm-select">
                   <button
@@ -952,6 +978,7 @@ export default function SettingsPanel() {
                       setShowThemeDropdown(false);
                       setShowCmThemeDropdown(false);
                       setShowRolesDropdown(false);
+                      setShowPublicPathTypeDropdown(false);
                     }}
                     aria-expanded={showLocaleDropdown}
                   >
@@ -987,14 +1014,14 @@ export default function SettingsPanel() {
                   <input type="hidden" name="fma_locale" value={formValues.fma_locale || s.fma_locale || 'en'} />
                 </div>
                 <p className="afm-field-help">
-                  Select file manager advanced language. Default: en (English)
+                  {__( 'Select file manager advanced language. Default: en (English)', 'file-manager-advanced' )}
                 </p>
               </div>
             </div>
 
             {/* View Type — Figma 2×2 checkbox grid */}
             <div className="afm-form-field">
-              <label className="afm-field-label">View Type</label>
+              <label className="afm-field-label">{__( 'View Type', 'file-manager-advanced' )}</label>
               <div className="afm-field-input">
                 <div className="afm-view-type-grid">
                   {ui_options.map(opt => {
@@ -1017,7 +1044,7 @@ export default function SettingsPanel() {
                   })}
                 </div>
                 <p className="afm-field-help afm-field-help--md">
-                  You can control the view of file manager. By default, all options are checked.
+                  {__( 'You can control the view of file manager. By default, all options are checked.', 'file-manager-advanced' )}
                 </p>
               </div>
             </div>
@@ -1025,7 +1052,7 @@ export default function SettingsPanel() {
             {/* Code Editor Theme Selection */}
             <div className="afm-form-field">
               <label className="afm-field-label" htmlFor="fma_cm_theme">
-                Code Editor Theme
+                {__( 'Code Editor Theme', 'file-manager-advanced' )}
               </label>
               <div className="afm-field-input">
                 <div className="afm-select">
@@ -1037,11 +1064,12 @@ export default function SettingsPanel() {
                       setShowThemeDropdown(false);
                       setShowLocaleDropdown(false);
                       setShowRolesDropdown(false);
+                      setShowPublicPathTypeDropdown(false);
                     }}
                     aria-expanded={showCmThemeDropdown}
                   >
                     <span className="afm-select__value">
-                      {formValues.fma_cm_theme || s.fma_cm_theme || 'default'}
+                      {selectedCmTheme}
                     </span>
                     <SelectChevron />
                   </button>
@@ -1049,11 +1077,11 @@ export default function SettingsPanel() {
                     <>
                       <div className="afm-select__backdrop" onClick={() => setShowCmThemeDropdown(false)} />
                       <div className="afm-select__menu">
-                        {cm_themes.map(theme => {
+                        {visibleCmThemes.map(theme => {
                           const isProTheme = theme.pro && !data.has_pro;
                           const isPlanRestricted = theme.pro && data.has_pro && !codeEditorThemesAvailable;
                           const disabled = isProTheme || isPlanRestricted;
-                          const isSelected = (formValues.fma_cm_theme || s.fma_cm_theme || 'default') === theme.title;
+                          const isSelected = selectedCmTheme === theme.title;
                           return (
                             <div
                               key={theme.title}
@@ -1093,10 +1121,10 @@ export default function SettingsPanel() {
                       </div>
                     </>
                   )}
-                  <input type="hidden" name="fma_cm_theme" value={formValues.fma_cm_theme || s.fma_cm_theme || 'default'} />
+                  <input type="hidden" name="fma_cm_theme" value={selectedCmTheme} />
                 </div>
                 <p className="afm-field-help">
-                  Select code editor theme. Default: default
+                  {__( 'Select code editor theme. Default: default', 'file-manager-advanced' )}
                 </p>
               </div>
             </div>
@@ -1119,9 +1147,9 @@ export default function SettingsPanel() {
               />
               <div className="afm-field-head">
                 <label className="afm-field-label" htmlFor="fma_debug_enabled">
-                  Debug in Code Editor <sup className="afm-field-new">New</sup>
+                  {__( 'Debug in Code Editor', 'file-manager-advanced' )} <sup className="afm-field-new">{__( 'New', 'file-manager-advanced' )}</sup>
                 </label>
-                <p className="afm-field-desc">Enable real-time PHP syntax error detection, highlighting, and debugging features in the code editor, Default: Disabled</p>
+                <p className="afm-field-desc">{__( 'Enable real-time PHP syntax error detection, highlighting, and debugging features in the code editor, Default: Disabled', 'file-manager-advanced' )}</p>
               </div>
             </div>
 
@@ -1129,37 +1157,109 @@ export default function SettingsPanel() {
             <div className="afm-form-field afm-form-field--check">
               <input type="checkbox" id="enable_trash" name="enable_trash" value="1" defaultChecked={s.enable_trash == '1'} />
               <div className="afm-field-head">
-                <label className="afm-field-label" htmlFor="enable_trash">Enable Trash</label>
-                <p className="afm-field-desc">Deleted files will go to trash folder, you can restore later. Default: Disabled</p>
+                <label className="afm-field-label" htmlFor="enable_trash">{__( 'Enable Trash', 'file-manager-advanced' )}</label>
+                <p className="afm-field-desc">{__( 'Deleted files will go to trash folder, you can restore later. Default: Disabled', 'file-manager-advanced' )}</p>
               </div>
             </div>
 
-            {/* Web Root Path — single Figma-style control */}
             <div className="afm-form-field">
-              <label className="afm-field-label" htmlFor="public_path">Web Root Path</label>
+              <label className="afm-field-label" htmlFor="public_path_type">{__( 'Public Root Location', 'file-manager-advanced' )}</label>
               <div className="afm-field-input">
-                <div className="afm-input afm-input--path">
-                  <span className="afm-input__prefix" title={data.public_root_path || data.path || ''}>
-                    {data.public_root_path || data.path || ''}
-                  </span>
-                  <input
-                    type="text"
-                    id="public_path"
-                    name="public_path"
-                    value={publicPathSuffix}
-                    onChange={handlePublicPathChange}
-                    placeholder="Enter relative folder path (e.g. wp-content/uploads)"
-                  />
+                <div className="afm-select">
+                  <button
+                    type="button"
+                    id="public_path_type"
+                    className="afm-select__trigger"
+                    onClick={() => {
+                      setShowPublicPathTypeDropdown(!showPublicPathTypeDropdown);
+                      setShowThemeDropdown(false);
+                      setShowLocaleDropdown(false);
+                      setShowCmThemeDropdown(false);
+                    }}
+                    aria-expanded={showPublicPathTypeDropdown}
+                  >
+                    <span className="afm-select__value">
+                      {PUBLIC_ROOT_LOCATION_OPTIONS[publicPathType] || PUBLIC_ROOT_LOCATION_OPTIONS.inside}
+                    </span>
+                    <SelectChevron />
+                  </button>
+                  {showPublicPathTypeDropdown && (
+                    <>
+                      <div className="afm-select__backdrop" onClick={() => setShowPublicPathTypeDropdown(false)} />
+                      <div className="afm-select__menu" role="listbox">
+                        {Object.keys(PUBLIC_ROOT_LOCATION_OPTIONS).map((key) => {
+                          const isSelected = publicPathType === key;
+                          return (
+                            <div
+                              key={key}
+                              role="option"
+                              className={`afm-select__option${isSelected ? ' is-selected' : ''}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setPublicPathType(key);
+                                setShowPublicPathTypeDropdown(false);
+                              }}
+                            >
+                              <span>{PUBLIC_ROOT_LOCATION_OPTIONS[key]}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+                  <input type="hidden" name="public_path_type" value={publicPathType} />
                 </div>
                 <p className="afm-field-help">
-                  File Manager Advanced Root Path, you can change according to your choice. Default: {data.public_root_path || data.path || ''}
+                  {__( 'Choose whether the file manager root sits under the WordPress install or on an absolute server path.', 'file-manager-advanced' )}
                 </p>
               </div>
             </div>
 
+            {publicPathType === 'inside' ? (
+              <div className="afm-form-field">
+                <label className="afm-field-label" htmlFor="public_path">{__( 'Web Root Path', 'file-manager-advanced' )}</label>
+                <div className="afm-field-input">
+                  <div className="afm-input afm-input--path">
+                    <span className="afm-input__prefix" title={data.public_root_path || data.path || ''}>
+                      {data.public_root_path || data.path || ''}
+                    </span>
+                    <input
+                      type="text"
+                      id="public_path"
+                      name="public_path"
+                      value={publicPathSuffix}
+                      onChange={handlePublicPathChange}
+                      placeholder="wp-content/uploads"
+                    />
+                  </div>
+                  <p className="afm-field-help">
+                    {__( 'File Manager Advanced Root Path, you can change according to your choice. Default:', 'file-manager-advanced' )} {data.public_root_path || data.path || ''}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="afm-form-field">
+                <label className="afm-field-label" htmlFor="public_path_outside">{__( 'Web Root Path (absolute)', 'file-manager-advanced' )}</label>
+                <div className="afm-field-input">
+                  <input
+                    type="text"
+                    id="public_path_outside"
+                    name="public_path_outside"
+                    className="regular-text"
+                    value={publicPathOutside}
+                    onChange={(e) => setPublicPathOutside(e.target.value)}
+                    placeholder="/var/www/shared/files"
+                  />
+                  <p className="afm-field-help">
+                    {__( 'Full server path parallel to or outside the WordPress install. Set Web Root URL if files use a custom public URL.', 'file-manager-advanced' )}
+                  </p>
+                </div>
+              </div>
+            )}
+
             {/* Web Root URL */}
             <div className="afm-form-field">
-              <label className="afm-field-label" htmlFor="public_url">Web Root URL</label>
+              <label className="afm-field-label" htmlFor="public_url">{__( 'Web Root URL', 'file-manager-advanced' )}</label>
               <div className="afm-field-input">
                 <input
                   type="text"
@@ -1170,7 +1270,7 @@ export default function SettingsPanel() {
                   onChange={(e) => setPublicUrl(e.target.value)}
                 />
                 <p className="afm-field-help">
-                  File Manager Advanced Files URL, you can change according to your choice. Default: {data.url || (data.site_url || '')}
+                  {__( 'File Manager Advanced Files URL, you can change according to your choice. Default:', 'file-manager-advanced' )} {data.url || (data.site_url || '')}
                 </p>
               </div>
             </div>
@@ -1181,7 +1281,7 @@ export default function SettingsPanel() {
                 name="submit"
                 id="submit-advanced"
                 className="button button-primary afm-teal-button"
-                value={saving ? 'Saving...' : 'Save Changes'}
+                value={saving ? __( 'Saving...', 'file-manager-advanced' ) : __( 'Save Changes', 'file-manager-advanced' )}
                 disabled={saving}
               />
             </p>

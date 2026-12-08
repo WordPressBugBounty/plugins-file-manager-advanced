@@ -200,7 +200,7 @@ if ( ! class_exists( 'class_fma_notification_message' ) ) :
 				$html    = preg_replace_callback(
 					$pattern,
 					static function ( $matches ) use ( $style ) {
-						$tag   = $matches[1];
+						$tag    = $matches[1];
 						$before = $matches[2];
 						$after  = $matches[4];
 						if ( preg_match( '/\bstyle="/i', $before . $after ) ) {
@@ -346,11 +346,11 @@ if ( ! class_exists( 'class_fma_notification_message' ) ) :
 				return trim( wp_strip_all_tags( $html ) );
 			}
 
-			$text = '';
+			$text  = '';
 			$child = $root->firstChild;
 			while ( $child ) {
 				$text .= self::dom_node_to_slack_mrkdwn( $child );
-				$child  = $child->nextSibling;
+				$child = $child->nextSibling;
 			}
 			$text = preg_replace( "/\n{3,}/", "\n\n", $text );
 
@@ -372,9 +372,9 @@ if ( ! class_exists( 'class_fma_notification_message' ) ) :
 				return '';
 			}
 
-			$tag     = strtolower( $node->nodeName );
-			$inner   = '';
-			$child   = $node->firstChild;
+			$tag   = strtolower( $node->nodeName );
+			$inner = '';
+			$child = $node->firstChild;
 			while ( $child ) {
 				$inner .= self::dom_node_to_slack_mrkdwn( $child );
 				$child  = $child->nextSibling;
@@ -395,7 +395,7 @@ if ( ! class_exists( 'class_fma_notification_message' ) ) :
 					// Slack mrkdwn has no underline — keep emphasis via italic.
 					return '_' . trim( $inner ) . '_';
 				case 'a':
-					$href = $node instanceof DOMElement ? trim( $node->getAttribute( 'href' ) ) : '';
+					$href  = $node instanceof DOMElement ? trim( $node->getAttribute( 'href' ) ) : '';
 					$label = trim( $inner );
 					if ( '' === $href ) {
 						return $label;
@@ -425,7 +425,7 @@ if ( ! class_exists( 'class_fma_notification_message' ) ) :
 				case 'li':
 					return trim( $inner ) . "\n";
 				case 'ul':
-					$out  = '';
+					$out   = '';
 					$child = $node->firstChild;
 					while ( $child ) {
 						if ( XML_ELEMENT_NODE === $child->nodeType && 'li' === strtolower( $child->nodeName ) ) {

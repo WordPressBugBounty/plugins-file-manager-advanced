@@ -3,10 +3,11 @@
 @package: File Manager Advanced
 @Class: class_fma_shortcode
 */
-if ( !defined('fma_file') ) {
-  define('fma_file',__FILE__);
+defined( 'ABSPATH' ) || exit;
+
+if ( ! defined( 'FMA_FILE' ) ) {
+	define( 'FMA_FILE', __FILE__ );
 }
 class class_fma_shortcode {
 
 }
-?>

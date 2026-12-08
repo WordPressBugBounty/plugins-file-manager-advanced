@@ -12,7 +12,19 @@
     } );
 
     $( document ).on( 'click', '.on-click-show-popup', function() {
-        file_manager_advanced_popup( $( this ).attr( 'fma-href' ) );
+        var $el = $( this );
+        file_manager_advanced_popup(
+            $el.attr( 'fma-href' ) || '',
+            $el.attr( 'data-fma-message' ) || '',
+            $el.attr( 'data-fma-button' ) || ''
+        );
+    } );
+
+    $( document ).on( 'keydown', '.on-click-show-popup', function( e ) {
+        if ( e.key === 'Enter' || e.key === ' ' ) {
+            e.preventDefault();
+            $( this ).trigger( 'click' );
+        }
     } );
 
     $( '#fma__hide-banner' ).on( 'click', function( e ) {
@@ -43,28 +55,6 @@
         ).catch( error => console.error( 'Error:', error ) );
     } );
 
-    $( '.dropbox__wrap, .file-logs__wrap, .fma__wrap' ).on( 'click', function() {
-
-        var redirect_url = $( this ).attr( 'afmp-href' );
-        if ( ! redirect_url ) {
-            redirect_url = '';
-        }
-
-        file_manager_advanced_popup( redirect_url, '', '' );
-    } );
-
-    $( '.googledrive__wrap' ).on( 'click', function() {
-        file_manager_advanced_popup( 
-			'https://advancedfilemanager.com/pricing/?utm_source=plugin&utm_medium=google_drive_banner&utm_campaign=plugin',
-			'',
-			''
-		);
-    } );
-	
-    $( '.dropbox__wrap, .onedrive__wrap' ).on( 'click', function() {
-        file_manager_advanced_popup( '', '', '' );
-    } );
-    
     // Use event delegation for blocks wrap (since it's added dynamically)
     // Same behavior as OneDrive/Dropbox - empty string for default popup
     $( document ).on( 'click', '.fma__blocks__wrap', function() {
@@ -74,26 +64,6 @@
         }
         file_manager_advanced_popup( redirect_url, '', '' );
         return false;
-    } );
-
-    $( '.aws__wrap' ).on( 'click', function() {
-        file_manager_advanced_popup( 'https://advancedfilemanager.com/pricing/?utm_source=plugin&utm_medium=aws_banner&utm_campaign=plugin', '', '' );
-	} );
-    
-    $( '.github__wrap' ).on( 'click', function() {
-        file_manager_advanced_popup( 
-			'https://advancedfilemanager.com/pricing/?utm_source=plugin&utm_medium=github_banner&utm_campaign=plugin',
-			'',
-			''
-		);
-    } );
-
-    $( '.googlecloud__wrap' ).on( 'click', function() {
-        file_manager_advanced_popup( 
-			'https://advancedfilemanager.com/pricing/?utm_source=plugin&utm_medium=googlecloud_banner&utm_campaign=plugin',
-			'',
-			''
-		);
     } );
 
     function file_manager_advanced_popup( redirect_url = '', message = '', button_title = '' ) {
